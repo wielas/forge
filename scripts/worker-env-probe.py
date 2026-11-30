@@ -3,7 +3,7 @@
 WHY IT EXISTS. Rehearsal 5 of run A (2026-10-29) failed at the verifier's judge call: `claude -p`
 reported "Failed to authenticate: OAuth session expired and could not be refreshed", because
 CLAUDE_CODE_OAUTH_TOKEN was absent from its environment and the CLI fell back to an expired
-keychain login. Every check that preceded it passed. T1 (docs/run-a.md, amendment 4) built its own
+keychain login. Every check that preceded it passed. T1 (docs/archive/run-a.md, amendment 4) built its own
 stripped environment by hand; T2 accepted a profile `.env` with no token line as "inherits the
 root's" — and for a ROUTED profile that is false: when the dispatcher spawns the worker
 (hermes_cli/kanban_db_dispatch.py, `_spawn_worker`) it calls `strip_launch_profile_env`

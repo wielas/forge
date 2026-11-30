@@ -2,7 +2,7 @@
 # =============================================================================
 # forge overseer-guard — no chunk card is ever the overseer's (epic MS3, S8c).
 #
-# `forge-overseer` is gate-only (docs/epic-hands-free.md, MS3): it routes
+# `forge-overseer` is gate-only (docs/archive/epic-hands-free-history.md, MS3): it routes
 # milestone gates, exceptions and triage, and "never per chunk". A chunk card
 # assigned to it would be dispatched to a profile whose SOUL forbids the work,
 # on a premium model. And since decision 13 (2026-11-09) it is never a

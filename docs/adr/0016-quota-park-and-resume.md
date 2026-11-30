@@ -14,7 +14,7 @@ chunk that ran out of quota was a `kanban_block`, and the next attempt started
 from zero.
 
 That last part is the cost. The expensive half of a chunk is Codex reading
-itself into the problem; the diff is the cheap half. `docs/first-run-execution-log.md`
+itself into the problem; the diff is the cheap half. `docs/archive/first-run-execution-log.md`
 already records the same lesson from the Claude side — *"Run them serially, and
 **resume** rather than restart, so the comprehension is paid once."* Throwing
 away a run because a window closed pays that comprehension twice for reasons

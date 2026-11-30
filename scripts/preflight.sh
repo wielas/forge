@@ -1291,7 +1291,7 @@ sect "11. The carried Hermes patch — asserted by BEHAVIOUR, not by SHA"
 #   * nothing in Forge asserted the patch's behaviour, so its loss is silent
 #     until a card misbehaves — and Forge has already been bitten by the
 #     underlying bug in production (`respawn_guarded: active_pr after explicit
-#     unblock`, docs/audit-forgeboard-2026-07-30.md).
+#     unblock`, docs/archive/audit-forgeboard-2026-07-30.md).
 #
 # So this checks BEHAVIOUR. A commit SHA changes on every re-cherry-pick and
 # says nothing about what the code does; four assertions against
@@ -1630,7 +1630,7 @@ sect "14. The paired gateway: a dedicated forge-gate bot with no tools, the plug
 # to scripts/gate-*.sh, and the checkpoint runs from a cron job that looks only at gates somebody ARMED. Owner ruling,
 # 2026-11-11: the verbs are typed to a DEDICATED Telegram bot bound to the profile `forge-gate`, whose toolset is empty; the
 # owner's main Telegram agent keeps its tools and is not judged here. This section reads what the host has of all that. It
-# writes nothing; every operator step it names is printed in docs/epic-hands-free.md (S8d) and in the PR that landed it.
+# writes nothing; every operator step it names is printed in docs/hermes-field-notes.md (The paired gateway) and in the PR that landed it.
 #
 # THE DOCTRINE is the one of sections 11-13: "I could not ask" is a FAIL, not a note. What is FAIL only once the gateway is
 # live (the plugin enabled anywhere) is a WARN naming the step until then, because before the operator's steps the host has

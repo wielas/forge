@@ -6,19 +6,15 @@ and a second description here would drift from the first.
 
 ## Read in this order, before proposing anything
 
-1. `docs/state.md` — what is *proven* vs merely *claimed*, and what to do next.
-   It is written for a session starting with no context. Start here, not at the README.
-2. `docs/path-to-utility.md` — **what is built next, and in what order.** One page.
-   It decides the work; the epic below records it.
-3. `docs/epic-hands-free.md` — **the open epic, and the only record of its
-   progress.** Its session table says what is done; its *§ How we run this epic*
-   says how a session opens, builds and closes. If you were asked to run an epic
-   session, that section is your contract. ADR-0019 is the decision it turns on.
-4. `README.md` — the five-layer architecture (L1 methodology → L5 flywheel) and why.
-5. `docs/hermes-field-notes.md` — how the substrate actually behaves. Every trap in
-   it cost a run to find.
-6. `docs/adr/` — rationale for every major decision. ADR-0003 and ADR-0010 constrain
-   how skills may be written; read those two before editing anything in `skills/`.
+1. [Current state](docs/state.md) — what is proven, what is claimed, and what to do next.
+2. [Path to utility](docs/path-to-utility.md) — what gets built next, in order.
+3. [Current handoff](docs/handoff-2026-11-17.md) — the deployed release, outstanding evidence and next session.
+4. [Hermes field notes](docs/hermes-field-notes.md) — how the substrate behaves in real runs.
+
+For an epic session, read the [session table](docs/epic-hands-free.md#session-plan)
+and [How we run this epic](docs/epic-hands-free.md#how-we-run-this-epic).
+ADR-0019 records the decision behind the epic. [README.md](README.md) explains the five-layer architecture. The [ADRs](docs/adr/)
+record major decisions. Read ADR-0003 and ADR-0010 before editing anything in `skills/`.
 
 **If two files disagree, `make verify` arbitrates.** Do not resolve a contradiction
 between docs by reasoning about it — run the suite and believe the result.

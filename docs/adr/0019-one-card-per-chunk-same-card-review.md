@@ -6,7 +6,7 @@
 - Amends: ADR-0008 — its *mechanism* changes, its *rule* does not.
 - Constrains: ADR-0009 (what tier 1 decides), ADR-0010 (a protocol is a
   program), ADR-0017 (an ungatable repository).
-- Context: `docs/epic-hands-free.md`, item FL1, and its evidence ledger.
+- Context: `docs/archive/epic-hands-free-history.md`, item FL1, and its evidence ledger.
 
 ## Context
 

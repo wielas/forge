@@ -213,9 +213,9 @@ Two defeated a gate outright: a warm `.ruff_cache` returned a `make check` green
 that CI rejected, and the *human* tier-2 review card was dispatched to a lane —
 handing the operator's review to the model that had just approved the work.
 Those, and the rest, are in
-[`docs/ladder-2026-07-28.md`](docs/ladder-2026-07-28.md) with the commands that
+[`docs/archive/ladder-2026-07-28.md`](docs/archive/ladder-2026-07-28.md) with the commands that
 produced them; the deliberate bounce, the dependency edge and the CI-red repair
-are in [`docs/experiment-2026-07-28.md`](docs/experiment-2026-07-28.md). Each
+are in [`docs/archive/experiment-2026-07-28.md`](docs/archive/experiment-2026-07-28.md). Each
 later escaped defect adds a regression case; `docs/state.md` records the current
 suite count.
 
@@ -293,7 +293,7 @@ is in [docs/hermes-field-notes.md](docs/hermes-field-notes.md).
       merge until `required_approving_review_count` was corrected to 0 (the lane
       pushes as the operator, who cannot approve their own PR).
 - [x] The bounce path. Tier 1 rejected deliberate scenario theater, and the
-      fix resumed the original PR worktree (`docs/ladder-2026-07-28.md` R3-F4).
+      fix resumed the original PR worktree (`docs/archive/ladder-2026-07-28.md` R3-F4).
 - [ ] The Telegram approval flow.
 - [ ] Provider terms for automated subscription use, before this runs anywhere
       but the operator's own machine. ADR-0004 settles what *works* headlessly

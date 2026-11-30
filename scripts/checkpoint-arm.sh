@@ -5,7 +5,7 @@
 # scripts/checkpoint-cron.sh runs from `hermes cron --no-agent` every few minutes and looks ONLY at gates
 # that have an arming file. NO FILE, NO ACTION: a gate nobody armed is never probed, never completed and
 # never reported. That is the safety property GATE-M1 relies on, since its probe passed 5 of 5 and its
-# chunks are done, so an `apply` tick would complete it (docs/epic-hands-free.md, decision 6, run A):
+# chunks are done, so an `apply` tick would complete it (docs/archive/epic-hands-free-history.md, decision 6, run A):
 # it is armed `apply` only at the owner's go for run B (S9). S8e arms it `rehearse`.
 #
 #   arm      write <state>/checkpoint/armed/<board>--<gate>: two lines, `mode=` and `project=` (an absolute

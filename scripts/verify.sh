@@ -432,7 +432,7 @@ flag_claims() {
   for f in "$@"; do
     # The audit report itself quotes broken commands as evidence; verifying it
     # would re-report every bug it documents as a live defect.
-    case "$f" in docs/audit-*.md) continue;; esac
+    case "$f" in docs/archive/audit-*.md) continue;; esac
     while IFS= read -r line; do
       case "$line" in \#*) continue;; esac          # shell comments
       while IFS= read -r spec; do
@@ -933,7 +933,7 @@ PY
   # Two mutants then prove the comparison is load-bearing: a filter that forgets one spec, and a
   # filter without -a, which only grep that calls its input binary -- NUL does, on BSD and GNU alike.
   local fx="$TMPROOT/flag-fixture" fx_src fx_mut fx_diag fx_rc fx_mdiag fx_mrc fx_missed=""
-  rm -rf "$fx"; mkdir -p "$fx/skills/a" "$fx/hermes" "$fx/docs"
+  rm -rf "$fx"; mkdir -p "$fx/skills/a" "$fx/hermes" "$fx/docs/archive"
   cat > "$fx/skills/a/SKILL.md" <<'FXMD'
 # a heading that mentions codex exec --heading-flag is a comment-looking line in markdown
 hermes kanban --board x boards create --bc-flag
@@ -962,7 +962,7 @@ codex exec --last-line-no-newline
 FXMD
   printf 'codex exec\t--tab-sep-flag\nhermes kanban create --yaml-flag\n' > "$fx/hermes/x.yaml"
   printf '#!/bin/sh\nhermes kanban create --sh-flag\n' > "$fx/docs/x.sh"
-  printf 'codex exec --audit-skipped\n' > "$fx/docs/audit-foo.md"
+  printf 'codex exec --audit-skipped\n' > "$fx/docs/archive/audit-foo.md"
   printf 'codex exec --bin\xff\xfe --badutf8\n' > "$fx/docs/bad.md"
   fx_diag="$(flag_extractor_diagnostic "$fx" 2>&1)"; fx_rc=$?
   fx_src="$(sed -n '/^flag_claims_prefilter() {/,/^}$/p' scripts/verify.sh)"
@@ -3957,14 +3957,9 @@ gate/a-public-repo-classic-upgrade-403-is-needs-admin  the classic-protection fo
 gate/a-needs-admin-403-is-still-exit-2    needs-admin remains exit 2 — insufficient rights is not a verdict
 gate/help-is-anchored-to-the-header-rules merge-gate.sh --help stays visible without numeric line pins
 gate/preflight-has-no-second-implementation  preflight calls merge-gate.sh instead of re-deriving the verdict
-docs/launch-ledger-reconciles-touched-findings every readiness finding names its closing chunk or remaining live proof
-docs/launch-roadmap-separates-state-and-sequence landed tracks, remaining proof and the run sequence cannot be confused
 docs/launch-slices-own-worktrees-and-manager-owned-ledger human slices never share main or become the sole audit-ledger writer
 docs/launch-slice-contract-mutation-is-caught weakening slice isolation or ownership turns the docs gate red
 docs/launch-cleanup-stays-bounded              automated cleanup stays under .worktrees and outside paths require explicit review
-docs/launch-prior-dispositions-are-superseded  F81 and F103 keep their original record and link a superseding decision
-docs/launch-f102-cites-real-product-roadmap    F102 closes on measured product-plan evidence, not the Forge fixture
-docs/launch-f102-evidence-mutation-is-caught   changing the product identity makes the evidence contract red
 quota/latest-reset-wins                 two exhausted windows wait for the LATER reset, never the nearer
 quota/nearest-reset-mutation-is-caught  substituting min for max turns this group red
 quota/window-shape-is-not-hardcoded     the old weekly-only and the new short-window shapes both read
@@ -4058,7 +4053,9 @@ digest/dormant-board-collapses-to-one-line-at-the-end  a board untouched for FOR
 digest/dormancy-boundary-and-overrides  60 seconds inside the window renders in full, 60 outside collapses; a running or review card, --board, and FORGE_DIGEST_DORMANT_DAYS=0 or a non-number are never collapsed
 digest/an-unreadable-board-is-never-dormant  a board that cannot be read keeps its UNREADABLE block and exit 3 and is not a dormant line
 digest/a-parked-card-is-not-called-moving  a running card with a live park record is said to be parked for quota until its wake time, in "What to do" and on its own line; an expired record and a <card>.resume still read as moving
-docs/launch-docs-share-next-command            all four operator documents name roadmap-check as the next command
+docs/launch-docs-share-next-command            the state, operator guide and staged run guide name the roadmap-check command
+docs/relative-markdown-links-resolve  local links in the working docs, ADRs and root orientation files resolve
+docs/missing-markdown-link-is-caught  moving a linked file makes the check fail and name the source and destination
 docs/the-open-epic-is-discoverable  CLAUDE.md and state.md both route a cold session to the epic and its § How we run this epic (Q4)
 manifest/makefile-syntax-list-is-complete  every tracked *.sh outside templates/ is named in the Makefile's bash -n list
 manifest/makefile-syntax-list-is-complete-mutation-is-caught  dropping a tracked script from the list reddens and names it
@@ -4758,7 +4755,7 @@ DVSTUB
     _expect_blast "blast/sibling-lane-is-not-a-breach" 0 "$(_blast_rc)"
 
     # FL7. The two sibling false positives the product runs still hit, each a
-    # reproduced block against a clean chunk (docs/epic-hands-free.md):
+    # reproduced block against a clean chunk (docs/archive/epic-hands-free-history.md):
     #   JobApp C11     a sibling's `git push -u` wrote its branch-tracking
     #                  entry into the SHARED .git/config
     #   redglass CH-9  a sibling `git pull` fast-forwarded `main`
@@ -15938,7 +15935,7 @@ ${3:-true}")" || { bad "$1" "the mutation itself failed to apply"; return; }
   fi
 
   # A bullet wrapped over two physical lines is ordinary Markdown — and is how
-  # docs/roadmap-first-run.md writes its own C1 scenarios. The scorer was
+  # docs/archive/roadmap-first-run.md writes its own C1 scenarios. The scorer was
   # line-oriented, so it reported the plan document that specified it as
   # malformed. Every fixture bullet was one long line, so verify could not see.
   _rc_case wrapped-bullet-is-still-one-scenario \
@@ -21408,105 +21405,29 @@ STUB
 wants gate      && run_gate_group
 
 # ---------------------------------------------------------------------------
-# docs/ — CHUNK-10's launch ledger is an operator contract, not four essays.
-# These assertions deliberately use stable headings and disposition tokens;
-# historical measurements beneath the audit headers remain untouched.
+# docs/ — live operator instructions and cold-start navigation.
 # ---------------------------------------------------------------------------
 run_docs_group() {
   group docs
-  local audit=docs/audit-forgeboard-2026-07-30.md
-  local roadmap=docs/roadmap-first-run.md
-  local state=docs/state.md
-  # The commissioning evidence F102 cites moved with the history when state.md became one page (2026-11-14).
-  local state_archive=docs/archive/state-2026-11-14.md
-  local guide=docs/operator-guide.md
-  local id expected header bad_headers=0
+  local state=docs/state.md guide=docs/operator-guide.md
 
-  _docs_slice_contract_ok() { # $1=guide $2=audit
-    local checked_guide="$1" checked_audit="$2" slice f40
+  _docs_slice_contract_ok() { # $1=operator guide
+    local slice
     slice="$(awk '
       /^\*\*Isolate every human-driven slice/ { printing=1 }
       printing && /^\*\*Reclaim merged chunk worktrees/ { exit }
       printing { print }
-    ' "$checked_guide" | tr '\n' ' ' | tr -s ' ')"
-    f40="$(awk '
-      /^### F40([^0-9]|$)/ { printing=1 }
-      printing && /^## Priority order/ { exit }
-      printing { print }
-    ' "$checked_audit" | tr '\n' ' ' | tr -s ' ')"
+    ' "$1" | tr '\n' ' ' | tr -s ' ')"
     grep -Fq 'Reserve the main checkout for the manager/orchestrator' <<<"$slice" \
       && grep -Fq 'git worktree add ../forge-slices/<slice-id> -b slice/<slice-id> main' <<<"$slice" \
       && grep -Fq "The audit ledger is the manager's file" <<<"$slice" \
       && grep -Fq 'may read it and commit it once' <<<"$slice" \
       && grep -Fq 'must never be the only writer' <<<"$slice" \
       && grep -Fq 'exact worktree path, branch, HEAD, clean/dirty' <<<"$slice" \
-      && grep -Fq 'unpushed commits' <<<"$slice" \
-      && grep -Fq '**Reconciled by CHUNK-10.**' <<<"$f40" \
-      && grep -Fq 'docs suite mutates those ownership and creation clauses' <<<"$f40"
+      && grep -Fq 'unpushed commits' <<<"$slice"
   }
 
-  _docs_f102_contract_ok() { # $1=audit $2=state
-    local checked_audit="$1" checked_state="$2" f102
-    f102="$(awk '
-      /^### F102([^0-9]|$)/ { printing=1 }
-      printing && /^### F103([^0-9]|$)/ { exit }
-      printing { print }
-    ' "$checked_audit" | tr '\n' ' ' | tr -s ' ')"
-    grep -Fq '**Resolution evidence (CHUNK-9 independent review, 2026-08-11).**' <<<"$f102" \
-      && grep -Fq '`wielas/forgeboard-report`' <<<"$f102" \
-      && grep -Fq '6 pass / 3 warn / 0 skip' <<<"$f102" \
-      && grep -Fq 'does not authorize the future advisory-to-blocking flip' <<<"$f102" \
-      && grep -Fq '`wielas/forgeboard-report`' "$checked_state" \
-      && grep -Fq '813af7f013c301869079d49b408e53788049dd0bfec1e4a57c652066fb72bc80' "$checked_state"
-  }
-
-  while IFS='|' read -r id expected; do
-    [ -n "$id" ] || continue
-    header="$(grep -E "^### F${id}([^0-9]|$)" "$audit" | head -1)"
-    if [ -z "$header" ] || ! printf '%s' "$header" | grep -Fq "$expected"; then
-      bad_headers=$((bad_headers+1))
-    fi
-  done <<'DISPOSITIONS'
-1|CHUNK-4 CONTRACTED — PRODUCT RUN PROOF REQUIRED
-2|CHUNK-4 CONTRACTED — PRODUCT RUN PROOF REQUIRED
-3|PARTLY FIXED — CHUNK-4 PRODUCT RUN PROOF REQUIRED
-14|FIXED BY CHUNK-6/CHUNK-7
-25|STAGED BY CHUNK-9 — PRODUCT RUN REQUIRED
-26|CHUNK-4 CONTRACTED — PRODUCT RUN PROOF REQUIRED
-31|FIXED BY CHUNK-5
-34|FIXED BY CHUNK-1
-36|FIXED BY CHUNK-1
-40|FIXED — RECONCILED BY CHUNK-10
-44|CHUNK-4 CONTRACTED — PRODUCT RUN PROOF REQUIRED
-48|FIXED BY CHUNK-5
-53|DECIDED BY ADR-0012 — PRODUCT RUN PROOF REQUIRED
-57|FIXED BY CHUNK-2
-81|SUPERSEDED BY CHUNK-10
-91|FIXED BY CHUNK-3
-92|FIXED BY CHUNK-3
-93|FIXED BY CHUNK-3
-101|RESOLVED BY CHUNK-3 / ADR-0012
-102|RESOLVED BY CHUNK-9
-103|RESOLVED BY ADR-0012 — RECONCILED BY CHUNK-10
-DISPOSITIONS
-  if [ "$bad_headers" = 0 ]; then
-    ok "launch-ledger-reconciles-touched-findings"
-  else
-    bad "launch-ledger-reconciles-touched-findings" \
-        "$bad_headers readiness finding header(s) lack their closing chunk or remaining proof"
-  fi
-
-  if grep -Fq '**Status: superseded as a planning proposal' "$roadmap" \
-     && grep -Fq '### Landed tracks' "$roadmap" \
-     && grep -Fq '### Remaining proof' "$roadmap" \
-     && grep -Fq '### Operational run sequence' "$roadmap"; then
-    ok "launch-roadmap-separates-state-and-sequence"
-  else
-    bad "launch-roadmap-separates-state-and-sequence" \
-        "roadmap must label the proposal superseded and separate landed tracks, remaining proof, and run sequence"
-  fi
-
-  if _docs_slice_contract_ok "$guide" "$audit"; then
+  if _docs_slice_contract_ok "$guide"; then
     ok "launch-slices-own-worktrees-and-manager-owned-ledger"
   else
     bad "launch-slices-own-worktrees-and-manager-owned-ledger" \
@@ -21519,8 +21440,8 @@ DISPOSITIONS
     "$guide" > "$mutated/operator-guide.md"
   sed "s#The audit ledger is the manager's file#The audit ledger is the slice's file#" \
     "$guide" > "$mutated/operator-guide-owner.md"
-  if _docs_slice_contract_ok "$mutated/operator-guide.md" "$audit" \
-     || _docs_slice_contract_ok "$mutated/operator-guide-owner.md" "$audit"; then
+  if _docs_slice_contract_ok "$mutated/operator-guide.md" \
+     || _docs_slice_contract_ok "$mutated/operator-guide-owner.md"; then
     bad "launch-slice-contract-mutation-is-caught" \
         "a guide without isolated creation or manager ledger ownership still satisfied F40"
   else
@@ -21538,53 +21459,42 @@ DISPOSITIONS
         "operator cleanup must retain the .worktrees boundary and require explicit review outside it"
   fi
 
-  local f81 f103
-  f81="$(awk '
-    /^### F81([^0-9]|$)/ { printing=1 }
-    printing && /^### F82([^0-9]|$)/ { exit }
-    printing { print }
-  ' "$audit")"
-  f103="$(awk '
-    /^### F103([^0-9]|$)/ { printing=1 }
-    printing && /^## Ledger addition from the merge-gate slice/ { exit }
-    printing { print }
-  ' "$audit")"
-  if printf '%s' "$f81" | grep -Fq 'It is **not edited here**' \
-     && printf '%s' "$f81" | grep -Fq '**Superseding decision (CHUNK-10).' \
-     && printf '%s' "$f103" | grep -Fq 'Recorded because a future reader' \
-     && printf '%s' "$f103" | grep -Fq '**Superseding record (CHUNK-10).' \
-     && printf '%s' "$f103" | grep -Fq 'ADR-0012 D12.4'; then
-    ok "launch-prior-dispositions-are-superseded"
-  else
-    bad "launch-prior-dispositions-are-superseded" \
-        "F81/F103 must retain their original text and append linked CHUNK-10 superseding records"
-  fi
-
-  if _docs_f102_contract_ok "$audit" "$state_archive"; then
-    ok "launch-f102-cites-real-product-roadmap"
-  else
-    bad "launch-f102-cites-real-product-roadmap" \
-        "F102 must name the measured product, advisory result, report digest, and still-pending blocking decision"
-  fi
-
-  sed 's#wielas/forgeboard-report#wielas/fixture#g' \
-    "$audit" > "$mutated/audit.md"
-  if _docs_f102_contract_ok "$mutated/audit.md" "$state_archive"; then
-    bad "launch-f102-evidence-mutation-is-caught" \
-        "changing the real product identity still satisfied F102"
-  else
-    ok "launch-f102-evidence-mutation-is-caught"
-  fi
-
   local shared='make roadmap-check PROJECT="$PROJECT"' file missing=0
-  for file in "$audit" "$roadmap" "$state" "$guide"; do
+  for file in "$state" "$guide" docs/staged-run-guide.md; do
     grep -Fq "$shared" "$file" || missing=$((missing+1))
   done
   if [ "$missing" = 0 ]; then
     ok "launch-docs-share-next-command"
   else
     bad "launch-docs-share-next-command" \
-        "$missing of the four launch documents do not name '$shared' as the next command"
+        "$missing of the three working documents do not name '$shared' as the next command"
+  fi
+
+  _docs_links() (
+    cd "$1" && python3 "$REPO_ROOT/scripts/docs-links.py" README.md CLAUDE.md docs/*.md docs/adr/*.md
+  )
+  local link_errors
+  if link_errors="$(_docs_links "$REPO_ROOT" 2>&1)"; then
+    ok "relative-markdown-links-resolve"
+  else
+    bad "relative-markdown-links-resolve" "$link_errors"
+  fi
+
+  # Move one target out from under links in each document scope.
+  local links="$mutated/links" expected
+  mkdir -p "$links/docs/adr" "$links/docs/archive"
+  printf '%s\n' '[guide](docs/guide.md#setup)' > "$links/README.md"
+  cp "$links/README.md" "$links/CLAUDE.md"
+  printf '%s\n' '[guide](guide.md)' > "$links/docs/state.md"
+  printf '%s\n' '[guide](../guide.md)' > "$links/docs/adr/decision.md"
+  : > "$links/docs/guide.md"
+  expected="$(printf '%s\n' 'README.md: docs/guide.md#setup' 'CLAUDE.md: docs/guide.md#setup' \
+    'docs/state.md: guide.md' 'docs/adr/decision.md: ../guide.md')"
+  if _docs_links "$links" && mv "$links/docs/guide.md" "$links/docs/archive/guide.md" \
+     && ! link_errors="$(_docs_links "$links" 2>&1)" && [ "$link_errors" = "$expected" ]; then
+    ok "missing-markdown-link-is-caught"
+  else
+    bad "missing-markdown-link-is-caught" "moving guide.md must name each broken link; got: $link_errors"
   fi
 
   # Q4 (epic-hands-free). A fresh session with no context reads CLAUDE.md and
@@ -23233,7 +23143,7 @@ $(cd "$qroots_linked" && cd "$(git rev-parse --absolute-git-dir)" && pwd -P)"
   # ---- THE ROLLOUT CHECK READS WHAT CODEX DID, AND FAILS ON NOTHING ----------
   #
   # scripts/codex-rollout-check.py is rehearsal 7's extra pass check
-  # (docs/run-a.md, amendment 6): the lane's Codex rollouts for one worktree must
+  # (docs/archive/run-a.md, amendment 6): the lane's Codex rollouts for one worktree must
   # show no `index.lock': Operation not permitted` and no escalated retry. It is
   # the only reader of that fact, so these cases hold its four failure modes
   # apart: a denial, an escalation (a tool CALL, not the schema prose every

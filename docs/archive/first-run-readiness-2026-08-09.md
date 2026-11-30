@@ -1,7 +1,7 @@
 # Forge test-drive readiness — 2026-08-09
 
-This reconciles `docs/audit-forgeboard-2026-07-30.md` with
-`docs/roadmap-first-run.md`, the current `main` tree, and the live Mac mini. The
+This reconciles `docs/archive/audit-forgeboard-2026-07-30.md` with
+`docs/archive/roadmap-first-run.md`, the current `main` tree, and the live Mac mini. The
 audit ledger is newer than the roadmap proposal, and executable evidence wins
 over both when prose disagrees.
 
@@ -126,5 +126,5 @@ unattended deletion boundary merely to make F80 disappear.
 After Sprint 5: run `make roadmap-check PROJECT=<product>` until it is CLEAR,
 run the paid commissioning command, bootstrap only the root, stop on a red live
 metadata checkpoint, then bootstrap the rest. The complete operational sequence
-stays in `docs/roadmap-first-run.md` until CHUNK-10 reconciles it with what
+stays in `docs/archive/roadmap-first-run.md` until CHUNK-10 reconciles it with what
 actually shipped.

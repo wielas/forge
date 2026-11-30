@@ -562,7 +562,7 @@ SCENARIO_AWK='
   # Scoring happens on a BUFFERED bullet, not on a line.
   #
   # This was strictly line-oriented, so a bullet wrapped over two physical lines
-  # — ordinary Markdown, and how docs/roadmap-first-run.md writes its own C1
+  # — ordinary Markdown, and how docs/archive/roadmap-first-run.md writes its own C1
   # scenarios — was read as a bullet with a Given and no Then and reported
   # malformed. The plan document that specified this checker failed it, on
   # formatting. Every fixture bullet was one long line, so `verify` could not

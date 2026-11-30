@@ -17,8 +17,8 @@ destroyed the locally carried commit `fix(kanban): let unblock supersede prior
 PR guard` during the 0.19.0 -> 0.20.4 upgrade. Nothing announced the loss: the
 banner prints a carried-commit count only while one exists, so a lost patch is
 an absence, never a warning (0.20.4 omitted the count altogether). Forge has already
-been bitten by the underlying bug in production — docs/audit-forgeboard-
-2026-07-30.md records `respawn_guarded: active_pr after explicit unblock`.
+been bitten by the underlying bug in production — docs/archive/audit-forgeboard-2026-07-30.md
+records `respawn_guarded: active_pr after explicit unblock`.
 
 WHY BEHAVIOUR, NOT A SHA: pinning the commit hash proves nothing about what the
 code does and goes stale on every re-cherry-pick. These four assertions hold for

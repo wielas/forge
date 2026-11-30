@@ -7,7 +7,7 @@ state file. Do not update it; open a new log for a new run.
 
 *Original header, true while it was in flight:* Live orchestration state,
 untracked on purpose. The plan is
-`docs/roadmap-first-run.md` (PR #24). This file is the *state of executing it*,
+`docs/archive/roadmap-first-run.md` (PR #24). This file is the *state of executing it*,
 written so a session starting with no context can take over.
 
 Updated 2026-08-07, after the Phase B gate round (see `docs/pr-repair-plan.md` S7).
@@ -109,7 +109,7 @@ rebases.
 
 ## Decisions taken, with reasons
 
-- **Wave-2 agents may not edit `docs/audit-forgeboard-2026-07-30.md`.** New
+- **Wave-2 agents may not edit `docs/archive/audit-forgeboard-2026-07-30.md`.** New
   findings go in the PR body under "New findings for the ledger"; the
   orchestrator lands them and allocates the number. This is F40's own rule — the
   ledger is the orchestrator's file and a slice must never be its only writer —
@@ -156,7 +156,7 @@ claimed from each track's block but **not yet written**:
   1 under `.worktrees/` (1.2 MB), **16 under `/Users/goonlab/dev/forge-slices/`
   (15 MB)**. The sweep is correctly bounded and reclaims 1, refuses 22.
   **Operator decision owed:** widen the bound, or a separate explicit pass.
-- **F81** (A1) — `docs/audit-2026-07-27.md:220` prescribes
+- **F81** (A1) — `docs/archive/audit-2026-07-27.md:220` prescribes
   `make new NAME=probe-$$ DEST=/tmp`. Stamping into `/tmp` was a *documented,
   copy-pasteable instruction*. A fuller root cause for F19 than the `..` default.
 - **F82** (A1) — `verify.sh`'s template group asserted a stamp came up green,

@@ -9,7 +9,7 @@ two things, and the first only answers on that profile.
    reached through `~/.forge/repo/scripts/`). A handler checks the sender ITSELF, never raises, and is
    idempotent on (chat_id, message_id). It is a program in a hot path: it holds no methodology, and the
    decision it enforces (what a phone may do to a milestone gate) is in the scripts and in
-   docs/epic-hands-free.md (GW3).
+   docs/archive/epic-hands-free-history.md (GW3).
 
    THE SENDER. The platform must be telegram, the chat a direct message, and the user id and the chat id
    both exactly `FORGE_OPERATOR_TELEGRAM_ID` (set in ~/.hermes/.env; unset refuses everything). A gateway

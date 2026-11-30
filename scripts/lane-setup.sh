@@ -143,7 +143,7 @@ fi
 # `git rev-parse --git-path hooks` resolves to the SHARED `.git/hooks` in a
 # worktree, and lefthook bakes the installing checkout's `.venv` path into the
 # hook it writes there. Two lanes therefore race on one file, each rewriting the
-# other's (`docs/ladder-2026-07-28.md`) — and once the final audit protects hook
+# other's (`docs/archive/ladder-2026-07-28.md`) — and once the final audit protects hook
 # content, that race becomes a `kanban_block` blaming Codex for a sibling lane's
 # `make setup` (audit F77). Per-worktree config fixes the contention itself:
 # lefthook honours `core.hooksPath`, `--git-path hooks` follows it, and the

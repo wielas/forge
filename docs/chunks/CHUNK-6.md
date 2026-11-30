@@ -2,7 +2,7 @@
 - **Goal:** Make `/roadmap` emit executable feature files and a hash manifest before implementation begins.
 - **Milestone:** M3 · **Depends on:** CHUNK-1
 - **Serves:** F14, F25, F53 · **Relevant ADRs:** 0003, 0012, 0014
-- **Touches:** `skills/roadmap/SKILL.md`, `scripts/acceptance-freeze.sh`, `scripts/verify.sh`, `docs/adr/0014-frozen-acceptance.md`, `tests/features/`, `docs/first-run-readiness-2026-08-09.md`
+- **Touches:** `skills/roadmap/SKILL.md`, `scripts/acceptance-freeze.sh`, `scripts/verify.sh`, `docs/adr/0014-frozen-acceptance.md`, `tests/features/`, `docs/archive/first-run-readiness-2026-08-09.md`
 - **Scenarios:**
   - Given a chunk contract, When `/roadmap` finishes, Then its `Acceptance` field names an existing `tests/features/chunk_<id>.feature` whose Given/When/Then steps match the contract.
   - Given a contract declares each external source and its scenario index, When `/roadmap` finishes, Then every declared source maps to a matching `@real-source` scenario.
