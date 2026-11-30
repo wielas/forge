@@ -16,7 +16,7 @@ Given/When/Then cases are executable in `scripts/verify.sh`; proof uses
 CHUNK-2 therefore started as a stacked branch from its tip to preserve the
 declared dependency; rebase or retarget it onto `main` after PR #33 merges.
 
-2026-08-09 CHUNK-2: `docs/ROADMAP.md`, `docs/chunks/`, and the readiness source
+2026-08-09 CHUNK-2: `docs/archive/ROADMAP.md`, `docs/chunks/`, and the readiness source
 are local untracked planning inputs. Closing reconciliation marked CHUNK-2 done
 in the local roadmap, but the planning bundle remains untracked and was not
 swept into the implementation commits.
@@ -294,7 +294,7 @@ returned 5 for `wielas/JobApp` and still 0 for the public control `wielas/forge`
 
 2026-09-01 slice/ungatable-repos, two decisions worth keeping: First, the frozen
 CHUNK-9 acceptance is NOT amended. `tests/features/chunk_9.feature` and its
-`docs/ROADMAP.md` card both say commissioning "refuses regardless of repository
+`docs/archive/ROADMAP.md` card both say commissioning "refuses regardless of repository
 visibility labels" — a rule against treating `private: true` as evidence a gate
 exists. The new verdict turns on GitHub's capability answer instead, and the
 scenario's fixture drives the 404 path, which is untouched; amending either half

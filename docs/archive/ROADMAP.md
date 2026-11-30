@@ -1,9 +1,9 @@
 # Roadmap — Forge test-drive readiness
 
 This completed August plan is historical. Current priorities are in
-[`docs/path-to-utility.md`](path-to-utility.md); delivery history is in the hands-free epic.
+[`docs/path-to-utility.md`](../path-to-utility.md); delivery history is in the hands-free epic.
 
-Derived from `docs/first-run-readiness-2026-08-09.md`. Milestones are ordered by
+Derived from `docs/archive/first-run-readiness-2026-08-09.md`. Milestones are ordered by
 integration risk: establish the control-plane root, build observability, freeze
 acceptance, commission the staged launch, then reconcile documentation.
 
@@ -132,7 +132,7 @@ acceptance, commission the staged launch, then reconcile documentation.
 - **Goal:** Make `/roadmap` emit executable feature files and a hash manifest before implementation begins.
 - **Milestone:** M3 · **Depends on:** CHUNK-1
 - **Serves:** F14, F25, F53 · **Relevant ADRs:** 0003, 0012, 0014
-- **Touches:** `skills/roadmap/SKILL.md`, `scripts/acceptance-freeze.sh`, `scripts/verify.sh`, `docs/adr/0014-frozen-acceptance.md`, `tests/features/`, `docs/first-run-readiness-2026-08-09.md`
+- **Touches:** `skills/roadmap/SKILL.md`, `scripts/acceptance-freeze.sh`, `scripts/verify.sh`, `docs/adr/0014-frozen-acceptance.md`, `tests/features/`, `docs/archive/first-run-readiness-2026-08-09.md`
 - **Scenarios:**
   - Given a chunk contract, When `/roadmap` finishes, Then its `Acceptance` field names an existing `tests/features/chunk_<id>.feature` whose Given/When/Then steps match the contract.
   - Given a contract declares each external source and its scenario index, When `/roadmap` finishes, Then every declared source maps to a matching `@real-source` scenario.
@@ -202,7 +202,7 @@ acceptance, commission the staged launch, then reconcile documentation.
 - **Goal:** Make the audit, first-run roadmap, current state, and operator guide agree with the code and measured pre-launch evidence.
 - **Milestone:** M5 · **Depends on:** CHUNK-2, CHUNK-3, CHUNK-9
 - **Serves:** F40, F81, F101, F103 · **Relevant ADRs:** 0002, 0003, 0012
-- **Touches:** `docs/audit-forgeboard-2026-07-30.md`, `docs/roadmap-first-run.md`, `docs/state.md`, `docs/operator-guide.md`, `scripts/verify.sh`
+- **Touches:** `docs/archive/audit-forgeboard-2026-07-30.md`, `docs/archive/roadmap-first-run.md`, `docs/state.md`, `docs/operator-guide.md`, `scripts/verify.sh`
 - **Scenarios:**
   - Given every finding touched by this roadmap, When the ledger is reconciled, Then each status header agrees with executable evidence and names the closing chunk or remaining proof.
   - Given the old first-run roadmap mixes shipped and future work, When it is reconciled, Then landed tracks, remaining commands, and the operational run sequence are unambiguous.

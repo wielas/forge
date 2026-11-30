@@ -9,7 +9,7 @@ dependencies = []
 dev = [
     # lefthook is a dev DEPENDENCY, not an assumed global. Without it here,
     # `make setup` cannot install the git hooks and ADR-0003's entire local
-    # enforcement tier is prose (see docs/audit-2026-07-27.md F8).
+    # enforcement tier is prose (see docs/archive/audit-2026-07-27.md F8).
     "lefthook>=2",
     # Capped below 9.2: pytest-bdd (8.1.0 and 9.0.0, the latest) reads private
     # pytest API that pytest 9.2.0 renamed (`_arg2fixturedefs`), so every test

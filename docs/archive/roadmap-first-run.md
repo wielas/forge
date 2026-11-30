@@ -3,7 +3,7 @@
 **Status: superseded as a planning proposal on 2026-08-11 by CHUNK-10's current
 launch contract below.** The original §0 onward is a historical decision record,
 not operator instructions; `docs/state.md` owns live-proof status and
-[`docs/staged-run-guide.md`](staged-run-guide.md) owns the procedure.
+[`docs/staged-run-guide.md`](../staged-run-guide.md) owns the procedure.
 
 ## Current launch contract (CHUNK-10)
 
@@ -248,7 +248,7 @@ second symptom).
   chunks stop holding 50 MB and a branch each.
 - **Touches:** `Makefile`, `scripts/new-dest.sh`, `scripts/worktree-sweep.sh`,
   `scripts/verify.sh`, `.github/workflows/verify.yml`, `docs/operator-guide.md`,
-  `README.md`, `docs/state.md`, `docs/audit-forgeboard-2026-07-30.md`
+  `README.md`, `docs/state.md`, `docs/archive/audit-forgeboard-2026-07-30.md`
   <br>*Corrected 2026-08-07, after the fact. As written this said "one lifecycle
   script" and named four paths; A1 shipped nine, including two new scripts. That
   is F55/F57 happening to Track A, and `make roadmap-check` (C1) is the thing
@@ -281,7 +281,7 @@ second symptom).
   one implementation instead of three.
 - **Touches:** new `scripts/board-snapshot.sh`, `scripts/metrics.sh`,
   `scripts/verify.sh`, `scripts/preflight.sh`, `docs/operator-guide.md`,
-  `docs/audit-forgeboard-2026-07-30.md`
+  `docs/archive/audit-forgeboard-2026-07-30.md`
   <br>*`preflight.sh` was added in review: `ubuntu-latest` cannot reach the
   F47/F67 failure at all, so CI is structurally unable to gate this slice's
   headline guarantee and the mini has to. `docs/operator-guide.md` was declared
@@ -368,7 +368,7 @@ away.
 - **Touches:** `scripts/roadmap-check.sh`, `scripts/touches-exempt.sh`,
   `scripts/prejudge.sh`, `Makefile`, `skills/roadmap/SKILL.md`,
   `scripts/verify.sh`, `.github/workflows/verify.yml`,
-  `docs/adr/0012-sizing-at-plan-time.md`, `docs/audit-forgeboard-2026-07-30.md`,
+  `docs/adr/0012-sizing-at-plan-time.md`, `docs/archive/audit-forgeboard-2026-07-30.md`,
   plus `scripts/fixtures/roadmap/*`
   <br>*Corrected 2026-08-07, after the fact. "new validator" hid two scripts: the
   F55 exemption had to be **extracted** from `prejudge.sh` so that plan time and
@@ -441,7 +441,7 @@ two chunks, each inside the rule:
 
 #### D1a · Ledger reconciliation and the F-number allocator *(shipped as PR #25)*
 - **Serves:** F40 · **ADRs:** 0002 · **Risk:** low
-- **Touches:** `docs/audit-forgeboard-2026-07-30.md`, `docs/state.md`, `CLAUDE.md`, `Makefile`
+- **Touches:** `docs/archive/audit-forgeboard-2026-07-30.md`, `docs/state.md`, `CLAUDE.md`, `Makefile`
 - Bring every `### F<n>` status header into agreement with its body, and add a
   disposition row for each (see §4). **This lands before any other track**, because
   the rest of the roadmap cites F-numbers.

@@ -1,10 +1,10 @@
 # Forge — current state
 
-Start here, then read [the takeover handoff](handoff-2026-11-17.md) and
-[the path to utility](path-to-utility.md). History and the session
-record live in [the epic](epic-hands-free.md), including *How we run this epic*; the current
-plan supersedes its old engine-experiment ordering. Run evidence is in [Run A](run-a.md)
-and [Run B](run-b.md). If a behavioral claim and the code disagree, `make verify` arbitrates.
+Start here, then read [the path to utility](path-to-utility.md), [the current handoff](handoff-2026-11-17.md)
+and [the Hermes field notes](hermes-field-notes.md). The current plan supersedes the old engine-experiment ordering.
+[The epic](epic-hands-free.md) holds the session table and [How we run this epic](epic-hands-free.md#how-we-run-this-epic).
+Run evidence is in [Run A](archive/run-a.md) and [Run B](archive/run-b.md).
+If a behavioral claim and the code disagree, `make verify` arbitrates.
 
 **As of 2026-11-17, takeover release.** The Squatfather's 13 chunks and all three milestone gates
 are complete. M3 was an extension of Run B using the existing strong lane, not the planned

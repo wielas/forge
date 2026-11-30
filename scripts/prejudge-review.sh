@@ -543,7 +543,7 @@ $findings" \
   # The read-back below is what makes `dir:` load-bearing rather than cosmetic:
   # it proves the fix card will repair the rejected branch in the completed
   # chunk's preserved worktree. `scratch` is the failure it exists to catch
-  # (docs/ladder-2026-07-28.md R3-F4 — the cheap driver cloned the repo and
+  # (docs/archive/ladder-2026-07-28.md R3-F4 — the cheap driver cloned the repo and
   # authored the change itself), and so is `worktree`, because asking Hermes for
   # a worktree at an already-occupied path makes it fall back to a fresh branch
   # off main, which is not the rejected PR (docs/hermes-field-notes.md).
@@ -868,7 +868,7 @@ route_merge() {
 # lane into the chunk's own completion envelope (forge-lane §7). `.runs[]
 # .metadata` comes back as a PARSED OBJECT — measured against Hermes 0.20.6, not
 # assumed, because `--json` shapes differ per subcommand and jq answers a wrong
-# path with silence (docs/ladder-2026-07-28.md R3-F2). Runs are sorted here by
+# path with silence (docs/archive/ladder-2026-07-28.md R3-F2). Runs are sorted here by
 # `started_at` rather than trusting the array's order for the same reason.
 #
 # It never fails the review. A missing provenance line must not cost a verdict

@@ -421,7 +421,7 @@ cat <<'EOF'
    PROFILE's own env file (the multiplexed gateway reads a profile's credentials from there, and refuses a token that
    another profile also uses):
      ~/.hermes/profiles/forge-gate/.env     TELEGRAM_BOT_TOKEN=...   TELEGRAM_ALLOWED_USERS=<your id>
-   Then `hermes gateway restart`. See docs/epic-hands-free.md (S8d) for the exact steps.
+   Then `hermes gateway restart`. See docs/hermes-field-notes.md (The paired gateway) for the exact steps.
 
 ── and in the DEFAULT profile's config.yaml (see hermes/config-examples.yaml):
   approvals.mode: smart            # `manual` hangs an unattended worker forever

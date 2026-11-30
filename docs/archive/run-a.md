@@ -1753,7 +1753,7 @@ ledger events above.
 | CHUNK-4, run 19 | `mutation probe: REPORT-ONLY, would bounce under FORGE_MUTATION_PROBE_BOUNCE=1 — 51 of 109 probed changed line(s) are observed by no test: every mutation left the suite green (120 mutants run in 46s)` | merged |
 | CHUNK-5, run 22 | `mutation probe: REPORT-ONLY, would bounce under FORGE_MUTATION_PROBE_BOUNCE=1 — 31 of 103 probed changed line(s) are observed by no test: every mutation left the suite green (103 mutants run in 412s; budget ended with 158 line(s) not fully probed)` | merged, at a head the verifier did not review |
 
-**Judgement (source: `docs/run-a.md`, *What is measured*, and the owner ruling below).**
+**Judgement (source: `docs/archive/run-a.md`, *What is measured*, and the owner ruling below).**
 The protocol asks the operator to decide the probe's switch (`FORGE_MUTATION_PROBE_BOUNCE`)
 and its precision from this row, at M1's checkpoint.
 **Owner ruling, 2026-11-06 (verbatim choice: "Keep reporting-only").**
@@ -5601,7 +5601,7 @@ remaining digest judgments and end-of-M1 ledger and metadata, then record each
 flip clause against its evidence. A passing product check or milestone probe
 alone does not authorize merge mode. Keep GATE-M1 held and Run B in shadow
 unless the documented criteria and outstanding merge-mode prerequisites are
-met and the decision is recorded. See `docs/s8-opening-brief.md` for offline
+met and the decision is recorded. See `docs/archive/s8-opening-brief.md` for offline
 preparation only.
 
 ### 2026-11-04 — profile path correction

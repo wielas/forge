@@ -4,7 +4,7 @@ Run B began with milestone 2 of The Squatfather (CHUNK-6, CHUNK-7, CHUNK-8, then
 on board `squatfather-run-a2`, and extended through milestone 3 on 2026-11-16. It is epic
 session S9, as amended by decisions 15 to 17. The launch sheet below is historical; both
 milestones and the final gate are now complete.
-This page is the whole protocol. It is short on purpose: `docs/run-a.md` is the record
+This page is the whole protocol. It is short on purpose: `docs/archive/run-a.md` is the record
 of what a long one cost.
 
 ## What is different from run A
@@ -22,7 +22,7 @@ of what a long one cost.
 
 The north-star rows of `make metrics`, read at the end: operator actions per merged
 chunk, chunks merged without the operator, PR open to merge. Run A's baseline is in
-`docs/run-a.md`'s Results. Also read at `GATE-M2`: what the mutation probe said about
+`docs/archive/run-a.md`'s Results. Also read at `GATE-M2`: what the mutation probe said about
 each merged PR (it still only reports), and whether the M2 probe finds a defect the
 verifier merged.
 
@@ -66,7 +66,7 @@ is safe to stop after. Read the output of each before the next.
    It must end in sync. Nothing it does can release a card.
 6. **Rehearse merge mode once on hello-forge.** Merge mode has never run live. In
    `~/dev/hello-forge`: bootstrap a one-card board with the next unused suffix (`a2h`
-   per `docs/run-a.md`), grant that board merge authority, and watch one card go from
+   per `docs/archive/run-a.md`), grant that board merge authority, and watch one card go from
    PR to merged to done with no operator action. Revoke the grant and archive the
    board afterwards. If the card holds instead of merging, stop: that is the finding.
    `forge rehearse` now does this in one command.

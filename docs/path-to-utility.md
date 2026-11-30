@@ -1,7 +1,7 @@
 # Path to utility
 
 The order of work, updated 2026-11-17 after Run B completed both remaining Squatfather
-milestones and recovery release #130 passed its live rehearsal. The epic records history; this page chooses the next work. The owner delegated
+milestones and recovery release #130 passed its live rehearsal. The [session table](epic-hands-free.md#session-plan) records progress. This page chooses the next work. The owner delegated
 implementation direction and Terra/Luna orchestration to the takeover session.
 
 ## What the evidence says

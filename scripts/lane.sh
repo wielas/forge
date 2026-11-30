@@ -8,7 +8,7 @@
 # was 300 lines of prose that a cheap driver model re-enacted on every chunk —
 # read the card, check the parents, build the environment, write the contract,
 # run Codex, verify, push, open the PR, fill the metadata, create a card and
-# terminate. Measured on the two product runs (docs/epic-hands-free.md): the
+# terminate. Measured on the two product runs (docs/archive/epic-hands-free-history.md): the
 # lane driver made 1,166 tool calls over 28 sessions, and its free-form board
 # calls produced the CHUNK-8 card storm. None of those steps needs a model.
 # This file does all of them and hands back one small JSON envelope, exactly

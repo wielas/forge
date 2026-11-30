@@ -78,7 +78,7 @@ F3 (the metric split shipped, the producer gate is fixture-proven only). Both
 now read `PARTLY FIXED`.
 
 Exactly one bucket per finding *at this 2026-08-06 baseline*.
-`docs/roadmap-first-run.md` §4 — the first-run
+`docs/archive/roadmap-first-run.md` §4 — the first-run
 roadmap, which is what the "Track" column below refers to; it is on
 `slice/run-roadmap` at the time of writing — carries a first pass of this table.
 Where the two disagree, this one is the one that was checked against the tree,
@@ -192,7 +192,7 @@ elsewhere"* — not *"seven findings were waved away"*.
 
 ### Where this table corrects the roadmap's draft
 
-`docs/roadmap-first-run.md` §4 was a first pass from reading the bodies. Checked
+`docs/archive/roadmap-first-run.md` §4 was a first pass from reading the bodies. Checked
 against the tree, five rows move:
 
 - **F5 → Fixed**, not "deferred, post-run". The draft read F52's "the backtest
@@ -2145,7 +2145,7 @@ because review has a free cached engine.
 
 Measured 2026-07-30 during slice S1. The implementing session ran in
 `/Users/goonlab/dev/forge` — the main checkout — on branch
-`slice/metrics-command`. It committed `docs/audit-forgeboard-2026-07-30.md`
+`slice/metrics-command`. It committed `docs/archive/audit-forgeboard-2026-07-30.md`
 unchanged as `bb7f964`, per its contract. The orchestrator then appended §M
 (F37–F39) to the same file on disk, producing a 251-line uncommitted delta
 inside the implementer's working tree. The next `git add -A` would have swept an
@@ -3596,7 +3596,7 @@ the content scan was the dominant cost on any real repo. Pinned by
 
 ### F77 — `make setup` writes the shared hook, so two lanes race on one file · `FIXED` · **medium**
 
-Recorded during the ladder run (`docs/ladder-2026-07-28.md`): lefthook bakes the
+Recorded during the ladder run (`docs/archive/ladder-2026-07-28.md`): lefthook bakes the
 *installing* checkout's `.venv` path into `.git/hooks/pre-push`, which
 `--git-path hooks` resolves to the **shared** directory. It was called real but
 harmless. Protecting hook content makes it a hard block — a sibling lane's
@@ -3830,7 +3830,7 @@ explicitly-targeted decision, not a loosening of this guard.
 
 ### F81 — The repo's own audit prescribes the recipe this slice now refuses · `SUPERSEDED BY CHUNK-10` · **low**
 
-`docs/audit-2026-07-27.md:220`, inside F9's **Assert** block, reads
+`docs/archive/audit-2026-07-27.md:220`, inside F9's **Assert** block, reads
 `make new NAME=probe-$$ DEST=/tmp && cd /tmp/probe-$$ && make setup …`.
 
 So stamping a product into `/tmp` was not an operator slip: it was a
@@ -3846,7 +3846,7 @@ call.
 
 **Superseding decision (CHUNK-10).** Preserve that historical assert as the
 measured cause, but do not execute it. The current operator contract is
-[`operator-guide.md` → “Where projects go”](operator-guide.md#where-projects-go):
+[`operator-guide.md` → “Where projects go”](../operator-guide.md#where-projects-go):
 `make new` requires an absolute durable destination and refuses `/tmp`,
 `/private/tmp`, and `$TMPDIR` after resolution.
 
@@ -4057,7 +4057,7 @@ this repo can still establish. What is established is that the one that survives
 does not, and that the incentive argument does not depend on the count.*
 
 **Superseding record (CHUNK-10).**
-[ADR-0012 D12.4](adr/0012-sizing-at-plan-time.md#decision) now records the
+[ADR-0012 D12.4](../adr/0012-sizing-at-plan-time.md#decision) now records the
 plan-time incentive argument separately from F55's review-time measurement.
 This closes the missing rationale without deleting or revising the observation
 above.

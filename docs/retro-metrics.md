@@ -312,7 +312,7 @@ One row per retro. Newest last.
 | Retro date | Period | Bounce rate | Mean score d1–3 | `reason_class` distribution | Operator touches | Driver usage | Changes proposed | Did last period's changes move their number? |
 |---|---|---|---|---|---|---|---|---|
 | 2026-07-28 | hello-chunk (first run) | 0.00 (0/1) | 3.00 (1 verdict) | empty (0 blocked cards) | n/a — not recorded | n/a — not recorded | — (baseline row) | n/a — no prior period |
-| 2026-07-28 | ladder run, rung 3 (`forge-ladder`) | 0.00 (0/1) | 3.00 (1 verdict) | `other` ×1 (tier-2 card misrouted, self-blocked) | n/a — not recorded | n/a — not recorded | 8 findings, 5 fixed — see `docs/ladder-2026-07-28.md` | n/a — no changes were proposed last period |
+| 2026-07-28 | ladder run, rung 3 (`forge-ladder`) | 0.00 (0/1) | 3.00 (1 verdict) | `other` ×1 (tier-2 card misrouted, self-blocked) | n/a — not recorded | n/a — not recorded | 8 findings, 5 fixed — see `docs/archive/ladder-2026-07-28.md` | n/a — no changes were proposed last period |
 | 2026-07-28 | ladder run, rung 4 (`forge-ladder`) | 0.00 (0/1) | 3.00 (1 verdict) | `other` ×1 (tier-2 card on a ghost assignee) | n/a — not recorded | n/a — not recorded | 1 finding, detection added; the underlying gap left OPEN | **no** — the tier-2 SOUL fix did not produce the specified card shape |
 | 2026-07-28 | controlled bounce, PR #6 (`forge-ladder`) | 1.00 (1/1) | 2.33 (1 verdict) | empty (0 blocked cards) | n/a — not recorded | n/a — not recorded | worktree route, hard driver boundary, clean-worktree proof | yes for routing/role; clean proof awaits the next lane |
 | 2026-07-28 | dependency D1 → D2 (`forge-dependency-clone-20260728`) | 0.00 (0/2) | 3.00 (2 verdicts) | `failing-prereq` ×1 | n/a — not recorded | n/a — not recorded | atomic parent creation, merged-PR gate, no implicit stacks | no — 3/3 scope score missed D1 files in D2 PR |
@@ -399,7 +399,7 @@ sample. The PR was deliberately CI-green while its Then step returned a boolean
 that pytest-bdd ignores. Prejudge scored d1–3 as 3/1/3 and emitted an executable
 bounce. The first fix route defaulted to scratch; the corrected route resumed
 the rejected branch's preserved linked worktree. See
-`docs/experiment-2026-07-28.md` for the operator-time and correction ledger;
+`docs/archive/experiment-2026-07-28.md` for the operator-time and correction ledger;
 the three retro numbers above are diagnostic exhaust, not the success criteria.
 
 **Dependency row.** Card-level gating worked, but D2 promoted when D1 merely

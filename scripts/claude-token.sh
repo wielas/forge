@@ -2,7 +2,7 @@
 # =============================================================================
 # claude-token — a `claude` that carries its own credential. SOURCED, never executed.
 #
-# THE DEFECT (rehearsal 5 of run A, 2026-10-29, docs/run-a.md amendment 5). The verifier's
+# THE DEFECT (rehearsal 5 of run A, 2026-10-29, docs/archive/run-a.md amendment 5). The verifier's
 # judge call `claude -p` came back `is_error: true, "Failed to authenticate: OAuth session
 # expired and could not be refreshed"`: with CLAUDE_CODE_OAUTH_TOKEN absent from its
 # environment the CLI falls back to the login keychain, and that login had expired.

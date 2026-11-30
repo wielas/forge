@@ -18,7 +18,7 @@
 #                   read from a snapshot copy of the board (never mode=ro: a
 #                   Hermes board is WAL, scripts/board-snapshot.sh)
 #
-# OUTCOMES, in this precedence (docs/epic-hands-free.md, decision 6 and MS4):
+# OUTCOMES, in this precedence (docs/archive/epic-hands-free-history.md, decision 6 and MS4):
 #   pass        the probe exits 0 AND the milestone's chunks are within the
 #               gate's estimate. The milestone proceeds on its own: with --apply
 #               the gate is completed and the next milestone's chunks become

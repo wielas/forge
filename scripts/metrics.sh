@@ -679,7 +679,7 @@ du AS (
 ),
 -- ===========================================================================
 -- GW6 — THE NORTH STAR. The numbers the hands-free epic is judged on
--- (docs/epic-hands-free.md § North-star metrics), each a count with its
+-- (docs/archive/epic-hands-free-history.md § North-star metrics), each a count with its
 -- denominator so it can be recomputed rather than trusted. They lead the
 -- report because they are what a run is FOR; everything below them explains
 -- them.
@@ -1000,7 +1000,7 @@ text)
     # GW6: the numbers the hands-free epic is judged on come FIRST. Every one is
     # printed with its denominator, and an absent one says why it is absent.
     (.north_star as $n
-     | "north star — what the epic is judged on (docs/epic-hands-free.md); \($n.chunks) chunk cards, \($n.merged.total) with a recorded merge",
+     | "north star — what the epic is judged on (docs/archive/epic-hands-free-history.md); \($n.chunks) chunk cards, \($n.merged.total) with a recorded merge",
        "  merged without the operator  "
          + (if $n.merged_without_operator.rate == null then "n/a — no chunk card recorded who merged it"
             else "\($n.merged_without_operator.rate) (\($n.merged_without_operator.count)/\($n.merged_without_operator.of))" end),
