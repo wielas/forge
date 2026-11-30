@@ -10142,10 +10142,10 @@ run_metadata_live_cases() {
   local db="$live_root/boards/$board/kanban.db"
   local cutoff=2026-08-09T00:00:00Z out rc
 
-  if grep -Fq './scripts/metadata-live.sh <slug> --since' docs/operator-guide.md \
+  if grep -Fq './scripts/metadata-live.sh <slug> --since' docs/operator-reference.md \
      && grep -Fq 'exits 0 for a satisfied contract, 1 for a readable contract' \
-          docs/operator-guide.md \
-     && grep -Fq 'do not use' docs/operator-guide.md; then
+          docs/operator-reference.md \
+     && grep -Fq 'do not use' docs/operator-reference.md; then
     ok "live-operator-interface (direct script preserves 0/1/2; Make is human-facing)"
   else
     bad "live-operator-interface" \
@@ -21409,9 +21409,9 @@ wants gate      && run_gate_group
 # ---------------------------------------------------------------------------
 run_docs_group() {
   group docs
-  local state=docs/state.md guide=docs/operator-guide.md
+  local state=docs/state.md guide=docs/operator-guide.md reference=docs/operator-reference.md
 
-  _docs_slice_contract_ok() { # $1=operator guide
+  _docs_slice_contract_ok() { # $1=operator reference
     local slice
     slice="$(awk '
       /^\*\*Isolate every human-driven slice/ { printing=1 }
@@ -21427,7 +21427,7 @@ run_docs_group() {
       && grep -Fq 'unpushed commits' <<<"$slice"
   }
 
-  if _docs_slice_contract_ok "$guide"; then
+  if _docs_slice_contract_ok "$reference"; then
     ok "launch-slices-own-worktrees-and-manager-owned-ledger"
   else
     bad "launch-slices-own-worktrees-and-manager-owned-ledger" \
@@ -21437,19 +21437,19 @@ run_docs_group() {
   local mutated="$TMPROOT/docs-contract-mutations"
   mkdir -p "$mutated"
   sed 's#git worktree add ../forge-slices/<slice-id> -b slice/<slice-id> main#git switch -c slice/<slice-id> main#' \
-    "$guide" > "$mutated/operator-guide.md"
+    "$reference" > "$mutated/operator-reference.md"
   sed "s#The audit ledger is the manager's file#The audit ledger is the slice's file#" \
-    "$guide" > "$mutated/operator-guide-owner.md"
-  if _docs_slice_contract_ok "$mutated/operator-guide.md" \
-     || _docs_slice_contract_ok "$mutated/operator-guide-owner.md"; then
+    "$reference" > "$mutated/operator-reference-owner.md"
+  if _docs_slice_contract_ok "$mutated/operator-reference.md" \
+     || _docs_slice_contract_ok "$mutated/operator-reference-owner.md"; then
     bad "launch-slice-contract-mutation-is-caught" \
-        "a guide without isolated creation or manager ledger ownership still satisfied F40"
+        "a reference without isolated creation or manager ledger ownership still satisfied F40"
   else
     ok "launch-slice-contract-mutation-is-caught"
   fi
 
   local cleanup
-  cleanup="$(sed -n '/^\*\*Reclaim merged chunk worktrees/,/^\*\*Reading a live board/p' "$guide")"
+  cleanup="$(sed -n '/^\*\*Reclaim merged chunk worktrees/,/^\*\*Reading a live board/p' "$reference")"
   if printf '%s' "$cleanup" | grep -Fq 'only reaches worktrees under `<project>/.worktrees/`' \
      && printf '%s' "$cleanup" | grep -Fq '**Explicit review outside the bound.**' \
      && printf '%s' "$cleanup" | grep -Fq 'Never widen the unattended sweep'; then
