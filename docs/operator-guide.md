@@ -6,12 +6,13 @@ reconciled against the readiness stack on 2026-08-11; re-check after a
 
 ## The front door
 
-`make install` links `~/.local/bin/forge` to `~/.forge/repo/scripts/forge.sh`. Six commands:
+`make install` links `~/.local/bin/forge` to `~/.forge/repo/scripts/forge.sh`. Seven commands:
 
 ```bash
 forge new <name> [--dest <dir>] [--github <owner>/<repo> [--public]]   # a project from nothing: stamp, commit, optionally push
 forge start <project dir> [--board <slug>] [--branch-suffix <s>] [--root-only] [--commission] [--yes]   # where it stands, and the next step
 forge status [<board>]   # what is happening, and does anything need you; read-only
+forge report <board> [--json]  # whole-run results, including missing usage and review history
 forge stop <board>       # revoke merge authority and disarm every armed gate on the board
 forge rehearse           # the end-to-end smoke test on hello-forge: spends one Codex run and one judge call
 forge go <board> --project <abs dir> [--branch-suffix <s>] [--gate GATE-Mn]... [--ahead] [--yes]   # the launch
@@ -43,6 +44,18 @@ characters, a leading `/`, backticks, `](`), never trusted. The whole output of 
 `status` exits 0 when nothing waits on you, 1 when a card waits or the watchdog is not healthy, 2 when
 a board or the host could not be read. `stop` exits 0 only after it has asked again and found no grant
 and no armed gate; a merge already made is not undone, and a card already running finishes its run.
+
+`report` reads the board through `board-snapshot.sh`. It prints chunk wall time, active lane and
+verifier time, bounce and hold events, operator touches, lane tokens and each retained judge round.
+The total elapsed time spans the earliest chunk start to the latest completion (or now for open work);
+active times sum task runs. Missing usage or timing stays `UNKNOWN`, with known subtotals shown separately.
+Review history comes from `<state root>/verdicts/history/`; the latest verdict supplies only a missing final
+round. Bounces without retained rounds remain unrecorded, and make the cost total `UNKNOWN-partial`.
+Codex judge usage is subscription tokens. Lane attempts retain cumulative tokens under
+`<state root>/lane-usage/`; repeated records of a session count once, using the last record. Older runs fall
+back to their retained session's rollout; overwritten older session identities cannot be recovered.
+The event-derived operator-touch rule is documented beside `operator_touch` in `scripts/run-report.py`.
+Exit 0 means a report was produced (possibly partial); exit 2 means usage or board-read failure.
 
 `rehearse` is the check to run after every deploy and tool upgrade: a throwaway board in `~/dev/hello-forge`
 goes lane, PR, CI, verifier, merge, done in about three minutes. It grants merge authority on its own

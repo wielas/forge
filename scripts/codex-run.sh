@@ -938,6 +938,9 @@ attempt_once() {
   fi
   BOUNCE_DELIVERED=yes
   read_session_id
+  # Keep each attempt before scratch cleanup or quota parking. Session usage is
+  # cumulative; the reader keeps only the last record of a resumed session.
+  "$SCRIPT_DIR/lane-usage.sh" "${HERMES_KANBAN_BOARD:-}" "$TASK_ID" "$RUN_ID:$ATTEMPT" "${SESSION_ID:-}" || :
   return "$rc"
 }
 

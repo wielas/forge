@@ -17,6 +17,7 @@
 #                            waits on you (first line of its latest block reason), gates held for
 #                            their milestone, and the last chunk to land. Then the host: the
 #                            liveness watchdog's last reading.
+#   forge report <board> [--json]  chunk and whole-run time, usage and review cost; missing history stays UNKNOWN.
 #   forge stop <board>       the kill switch for unattended authority on one board: revoke its merge
 #                            authority and disarm every gate armed for it, then READ BACK that
 #                            neither is still in force. It never touches the board itself. A merge
@@ -122,6 +123,7 @@ forge — the operator's front door
   forge status [<board>]   what is happening, and whether anything needs you (read-only)
                              exit 0 nothing waits on you; 1 a card waits on you or the watchdog is
                              not healthy; 2 a board or the host could not be read
+  forge report <board> [--json]  per-chunk and total results, with KNOWN/UNKNOWN usage and review cost
   forge stop <board>       withdraw merge authority and disarm every armed gate on the board
                              exit 0 neither is still in force; 1 one is; 2 usage or a script failed
   forge rehearse [--mode merge|recommend] [--dir <hello checkout>] [--timeout <min>] [--keep]
@@ -332,6 +334,11 @@ status_board() {
   STATUS_SHOWN=$((STATUS_SHOWN + 1))
   nw="$(printf '%s' "$json" | jq -r '.waiting | length' 2>/dev/null)"
   case "$nw" in ''|*[!0-9]*) STATUS_UNREAD=1;; *) STATUS_WAITING=$((STATUS_WAITING + nw));; esac
+}
+
+cmd_report() {
+  python3 "$HERE/run-report.py" --state-root "$(forge_state_root)" \
+    --session-root "$(forge_lane_session_root)" --verdict-root "$(forge_verdict_root)" "$@"
 }
 
 cmd_status() {
