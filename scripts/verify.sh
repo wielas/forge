@@ -3498,6 +3498,23 @@ sync/created-card-matches-bootstrap       the copied bootstrap functions are byt
 sync/surprise-stops-the-apply             an edit that releases its card, a link or create that does nothing, and a failed create each stop the apply at that step, with nothing after it run
 sync/never-touches-what-it-does-not-own   STALE-DONE, IN-FLIGHT, MANUAL and ORPHAN are reported and never written; an archived unit is not created again; a gate it cannot create is MANUAL and exit 1
 sync/real-hermes-convergence-releases-nothing  opt-in: the same drift on the installed kernel in an isolated HERMES_HOME promotes nothing, leaves both gates as they were, and a second run is a no-op
+metrics/report-estimated-list-price Claude costs without explicit billing are labeled list-price estimates; mutant rejected
+metrics/report-engine-token-usage Claude includes cache reads; Codex cached input counts once; mutant rejected
+metrics/report-gate-bounce-is-not-judge schema/stage gate decisions explain bounces without inventing judge usage; mutant rejected
+metrics/report-lane-session-shortfall more lane runs than retained sessions makes usage UNKNOWN-partial; mutant rejected
+metrics/report-compressed-rollout .jsonl.zst telemetry is read by report and producer; mutant rejected; skips only without a decoder
+metrics/report-known-unknown      missing evidence preserves known subtotals and unknown counts; mutant rejected
+metrics/report-subscription       Codex usage is subscription tokens, never dollars; mutant rejected
+metrics/report-cumulative-lane    the last cumulative record per lane session counts once; mutant rejected
+metrics/report-rollout-last-count rollout fallback uses the last token count; mutant rejected
+metrics/report-archive-and-final-fallback archive rounds plus one latest final round without duplicates; mutant rejected
+metrics/report-time-events        elapsed span, active time, bounces and holds match fixture; mutant rejected
+metrics/report-operator-touches   operator event attribution excludes Forge profiles; mutant rejected
+metrics/report-missing-time-history missing timing history remains unknown; mutant rejected
+metrics/report-cli-errors         help advertises report; invalid arguments and missing boards exit 2; mutant rejected
+metrics/report-never-writes-board source board and sidecar bytes are unchanged; mutant rejected
+metrics/lane-usage-producer-best-effort missing rollouts never fail the lane; usage records preserve telemetry; mutant rejected
+metrics/report-harness            whole-run diagnostics must execute
 metrics/help-exits-zero           scripts/metrics.sh --help works with no board and no ~/.hermes
 metrics/fixture-numbers-exact     a checked-in SQL board reproduces a checked-in JSON expectation, field for field
 metrics/post-fl3-board-numbers-exact  the one-card-per-chunk board reproduces its own exact expectation, envelopes on review_requested runs included (P4)
@@ -9256,7 +9273,397 @@ run_metrics_help_cases() {
   fi
 }
 
+# Whole-run results: each diagnostic runs the real CLI/producer, then the SAME
+# assertion against a copy with a targeted mutation. No live board is opened.
+run_report_cases() {
+  group metrics
+  local results="$TMPROOT/run-report-results" name result detail
+  if ! python3 - "$REPO_ROOT" "$TMPROOT/run-report" > "$results" <<'PY'
+import hashlib
+import importlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
+
+repo, root = map(Path, sys.argv[1:])
+root.mkdir(parents=True, exist_ok=True)
+home = root / 'home'
+state = root / 'state'
+board = home / '.hermes/kanban/boards/report/kanban.db'
+board.parent.mkdir(parents=True, exist_ok=True)
+with sqlite3.connect(board) as db:
+    db.executescript((repo / 'scripts/fixtures/run-report.sql').read_text())
+for directory in ('verdicts/history', 'lane-usage', 'lane-sessions'):
+    (state / directory).mkdir(parents=True, exist_ok=True)
+
+def write(path, data):
+    path.write_text(json.dumps(data) + '\n')
+
+def usage(total):
+    return dict(input_tokens=total-10, cached_input_tokens=20, output_tokens=10,
+                reasoning_output_tokens=5, total_tokens=total)
+
+paid = dict(schema='forge.judge.v1', verdict='approve-with-nits', judge_engine='claude',
+            judge_model='billed-model', tokens_estimate=1000, cost=dict(cost_basis='billed', total_cost_usd=1.26,
+            input_tokens=100, cache_creation_input_tokens=100, cache_read_input_tokens=200, output_tokens=800))
+sub = dict(schema='forge.judge.v1', verdict='approve', judge_engine='codex',
+           judge_model='subscription-model', tokens_estimate=9999,
+           cost=dict(cost_basis='subscription', total_cost_usd=99, input_tokens=450,
+                     cache_creation_input_tokens=0, cache_read_input_tokens=350, output_tokens=50))
+bounce = dict(schema='forge.judge.v1', verdict='bounce', judge_engine='claude',
+              judge_model='old-model', tokens_estimate=200, cost=dict(total_cost_usd=.25, input_tokens=20,
+              cache_creation_input_tokens=20, cache_read_input_tokens=1000, output_tokens=160))
+for task, payload, action in [('a', paid, 'approval'), ('b', sub, 'approval'), ('c', bounce, 'bounce')]:
+    write(state / f'verdicts/history/{task}.json', dict(schema='forge.review-evidence.v1',
+          board='report', chunk=task, action=action, recorded_at='2026-11-22', payload=payload))
+    write(state / f'verdicts/report-{task}.json', payload)
+# A latest-only final round on c must be added, while identical a/b latest files
+# must not double-count their archived final rounds.
+final = dict(paid, judge_model='final-model', cost=dict(paid['cost'], total_cost_usd=.50))
+write(state / 'verdicts/report-c.json', final)
+for session, total in [('one',100), ('one',150), ('two',30)]:
+    with (state / 'lane-usage/report-a.jsonl').open('a') as stream:
+        stream.write(json.dumps(dict(schema='forge.lane-usage.v1', board='report', task='a',
+                     attempt=total, codex_session=session, total_token_usage=usage(total)))+'\n')
+for task, session in [('a','two'), ('b','gone'), ('c','rollout')]:
+    (state / f'lane-sessions/report-{task}').write_text(session+'\t/worktree\n')
+rollout = home / '.codex/sessions/2026/11/22/rollout-date-rollout.jsonl'
+rollout.parent.mkdir(parents=True, exist_ok=True)
+rollout.write_text(''.join(json.dumps(dict(type='event_msg', payload=dict(type='token_count',
+                   info=dict(total_token_usage=usage(n)))))+'\n' for n in (40,70)))
+env = dict(os.environ, HOME=str(home), CODEX_HOME=str(home/'.codex'), HERMES_HOME=str(home/'.hermes'),
+           HERMES_KANBAN_HOME=str(home/'.hermes/kanban'), FORGE_STATE_ROOT=str(state),
+           FORGE_LANE_SESSION_ROOT=str(state/'lane-sessions'), FORGE_VERDICT_ROOT=str(state/'verdicts'),
+           FORGE_REPORT_NOW='300', PYTHONDONTWRITEBYTECODE='1')
+
+def run(scripts, *args):
+    return subprocess.run(['bash', str(scripts/'forge.sh'), 'report', 'report', *args],
+                          env=env, text=True, capture_output=True, timeout=15)
+
+def data(scripts):
+    result = run(scripts, '--json')
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+def chunk(d, task):
+    return next(c for c in d['chunks'] if c['task']==task)
+
+def split(s):
+    d = data(s)
+    assert chunk(d,'b')['lane_tokens']['total_tokens']['known'] is None
+    assert d['totals']['lane_tokens']['total_tokens'] == dict(known=250, unknown=1, status='UNKNOWN-partial')
+    assert chunk(d,'a')['judge']['unrecorded_rounds'] == 2
+    assert d['totals']['judge']['subscription_tokens']==dict(known=500, unknown=2, status='UNKNOWN-partial')
+    assert d['totals']['judge']['cost_usd'] == dict(known=1.76, unknown=2, status='UNKNOWN-partial')
+    assert d['totals']['judge']['estimated_cost_usd']==dict(known=.25, unknown=2, status='UNKNOWN-partial')
+    assert d['totals']['judge']['tokens']==dict(known=4100, unknown=2, status='UNKNOWN-partial')
+    text = run(s).stdout
+    assert '$1.26 billed known + 2 unrecorded rounds' in text and 'UNKNOWN-partial' in text
+
+def subscription(s):
+    j = chunk(data(s),'b')['judge']
+    assert j['rounds'][0]['total_cost_usd'] is None
+    assert 'total_cost_usd' not in j['rounds'][0]['token_usage']
+    assert j['cost_usd']['known'] == 0 and j['subscription_tokens']['known']==500
+    assert '500 tokens; subscription usage' in run(s).stdout
+
+def cumulative(s):
+    tokens = chunk(data(s),'a')['lane_tokens']
+    assert tokens['total_tokens']['known']==180 and tokens['input_tokens']['known']==160
+    assert tokens['cached_input_tokens']['known']==40  # already included in input
+
+def fallback(s):
+    assert chunk(data(s),'c')['lane_tokens']['total_tokens']['known']==70
+
+def rounds(s):
+    j = chunk(data(s),'c')['judge']
+    assert [r['model'] for r in j['rounds']]==['old-model','final-model']
+    assert j['unrecorded_rounds']==0 and j['cost_usd']['known']==.50 and j['estimated_cost_usd']['known']==.25
+    assert len(chunk(data(s),'a')['judge']['rounds'])==1
+
+def list_price(s):
+    archive = state/'verdicts/history/a.json'
+    latest = state/'verdicts/report-a.json'
+    saved_archive, saved_latest = archive.read_bytes(), latest.read_bytes()
+    estimated = dict(paid, cost={k:v for k,v in paid['cost'].items() if k!='cost_basis'})
+    record = json.loads(saved_archive)
+    record['payload']=estimated
+    write(archive,record)
+    write(latest,estimated)
+    try:
+        j=chunk(data(s),'a')['judge']
+        assert j['rounds'][0]['cost_basis']=='estimated_list_price'
+        assert j['cost_usd']['known']==0 and j['estimated_cost_usd']['known']==1.26
+        text=run(s).stdout
+        assert '~$1.26 list-price est.' in text and '$1.26 billed' not in text
+        # b is subscription, c has an explicit billed final plus an estimate.
+        assert '$0.50 billed known + ~$0.25 list-price est.' in text
+    finally:
+        archive.write_bytes(saved_archive)
+        latest.write_bytes(saved_latest)
+
+
+def judge_usage(s):
+    d=data(s)
+    a=chunk(d,'a')['judge']['rounds'][0]
+    b=chunk(d,'b')['judge']['rounds'][0]
+    assert a['engine']=='claude' and a['tokens']==1200
+    assert b['engine']=='codex' and b['tokens']==500
+    assert a['tokens']!=paid['tokens_estimate'] and b['tokens']!=sub['tokens_estimate']
+
+
+def gate_bounce(s):
+    # A gate archive and the event it explains count once, a run's gate-stage
+    # metadata explains another, and a retained merge-check explains the third.
+    gate=state/'verdicts/history/gate.json'
+    merged=state/'verdicts/history/merged.json'
+    clear=state/'verdicts/history/clear.json'
+    for path, payload in ((gate,dict(schema='forge.gate.v1',result='block')),
+                          (merged,dict(schema='forge.mergecheck.v1',result='conflict'))):
+        write(path,dict(schema='forge.review-evidence.v1',board='report',chunk='c',
+                       action='bounce',recorded_at='2026-11-23',payload=payload))
+    with sqlite3.connect(board) as db:
+        db.execute("UPDATE task_runs SET metadata=? WHERE id=5",(json.dumps(dict(stage='mutation-probe')),))
+        db.executemany("INSERT INTO task_events VALUES (?,?,?,?,?,?)",[
+            (90,'c','changes_requested',json.dumps(dict(schema='forge.gate.v1',result='block')),280,None),
+            (91,'c','changes_requested',None,281,5),
+            (92,'c','changes_requested',None,282,None)])
+    try:
+        c=chunk(data(s),'c')
+        assert c['bounces']==4
+        assert len(c['judge']['rounds'])==2 and c['judge']['gate_decisions']==2
+        assert c['judge']['unrecorded_rounds']==0
+        assert c['judge']['cost_usd']==dict(known=.50,unknown=0,status='KNOWN')
+        assert c['judge']['estimated_cost_usd']==dict(known=.25,unknown=0,status='KNOWN')
+        write(clear,dict(schema='forge.review-evidence.v1',board='report',chunk='c',
+                         action='approval',recorded_at='2026-11-24',
+                         payload=dict(schema='forge.gate.v1',result='clear')))
+        with sqlite3.connect(board) as db:
+            db.execute("INSERT INTO task_events VALUES (93,'c','changes_requested',NULL,283,NULL)")
+        assert chunk(data(s),'c')['judge']['unrecorded_rounds']==1
+        # A done card with no judge evidence does not itself prove a judge round.
+        with sqlite3.connect(board) as db:
+            db.execute("INSERT INTO tasks VALUES ('d','CHUNK-4: manual completion','done',90,100,200)")
+        j=chunk(data(s),'d')['judge']
+        assert not j['rounds'] and j['unrecorded_rounds']==0 and j['unknown_final_reviews']==1
+        assert j['cost_usd']['known']==0 and j['cost_usd']['unknown']==1
+
+    finally:
+        gate.unlink()
+        merged.unlink()
+        clear.unlink(missing_ok=True)
+        with sqlite3.connect(board) as db:
+            db.execute("DELETE FROM tasks WHERE id='d'")
+            db.execute("DELETE FROM task_events WHERE id>=90")
+            db.execute("UPDATE task_runs SET metadata=NULL WHERE id=5")
+
+
+def lane_shortfall(s):
+    path=state/'lane-usage/report-c.jsonl'
+    records=[dict(schema='forge.lane-usage.v1', board='report', task='c',
+                  codex_session='rollout',total_token_usage=usage(n)) for n in (40,70)]
+    path.write_text(''.join(json.dumps(r)+'\n' for r in records))
+    with sqlite3.connect(board) as db:
+        db.executemany("INSERT INTO task_runs(id,task_id,profile,status,started_at,ended_at) VALUES (?,?,?,?,?,?)",
+                       [(90,'c','forge-lane','done',260,270),(91,'c','forge-codex-lane','done',270,280)])
+    try:
+        c=chunk(data(s),'c')['lane_tokens']['total_tokens']
+        assert c==dict(known=70,unknown=2,status='UNKNOWN-partial')
+        assert data(s)['totals']['lane_tokens']['total_tokens']['unknown']==3
+    finally:
+        path.unlink()
+        with sqlite3.connect(board) as db:
+            db.execute("DELETE FROM task_runs WHERE id>=90")
+
+
+class SkipCase(Exception):
+    pass
+
+
+def compressed_rollout(s):
+    try:
+        from compression import zstd
+    except ImportError:
+        zstd=None
+    if zstd is None and shutil.which('zstd') is None:
+        raise SkipCase('neither Python compression.zstd nor the zstd CLI is available')
+    saved=rollout.read_bytes()
+    compressed=rollout.with_suffix('.jsonl.zst')
+    if zstd is not None:
+        compressed.write_bytes(zstd.compress(saved))
+    else:
+        compressed.write_bytes(subprocess.run(['zstd','-q','-c'],input=saved,
+                               capture_output=True,check=True,timeout=10).stdout)
+    rollout.unlink()
+    target=state/'lane-usage/report-compressed.jsonl'
+    try:
+        assert chunk(data(s),'c')['lane_tokens']['total_tokens']['known']==70
+        producer_result=subprocess.run(['bash',str(s/'lane-usage.sh'),'report','compressed','1','rollout'],
+                                       env=env,capture_output=True,text=True,timeout=10)
+        assert producer_result.returncode==0 and json.loads(target.read_text())['total_token_usage']==usage(70)
+    finally:
+        compressed.unlink()
+        rollout.write_bytes(saved)
+        target.unlink(missing_ok=True)
+
+
+def timing(s):
+    d = data(s)
+    assert [c['elapsed_seconds']['known'] for c in d['chunks']]==[100,150,50]
+    assert d['totals']['elapsed_seconds']['known']==200
+    assert d['totals']['active_seconds']['lane']['known']==220
+    assert d['totals']['active_seconds']['verifier']==dict(known=50, unknown=1, status='UNKNOWN-partial')
+    assert d['totals']['bounces']==3 and d['totals']['holds']==2
+
+def touches(s):
+    assert chunk(data(s),'a')['operator_touches']==3
+
+def missing_times(s):
+    with sqlite3.connect(board) as db:
+        db.execute("INSERT INTO tasks VALUES ('d','CHUNK-4: no history','todo',290,NULL,NULL)")
+    try:
+        d = chunk(data(s),'d')
+        assert d['elapsed_seconds']==dict(known=None, unknown=1, status='UNKNOWN-partial')
+        assert all(v['known'] is None and v['unknown']==1 for v in d['active_seconds'].values())
+        assert d['lane_tokens']['total_tokens']['known'] is None
+    finally:
+        with sqlite3.connect(board) as db:
+            db.execute("DELETE FROM tasks WHERE id='d'")
+
+def cli(s):
+    help_result = subprocess.run(['bash',str(s/'forge.sh'),'help'],env=env,capture_output=True,text=True)
+    assert 'forge report <board> [--json]' in help_result.stdout
+    for args in ([], ['report','--bad'], ['missing-board'], ['../unsafe']):
+        result = subprocess.run(['bash',str(s/'forge.sh'),'report',*args],env=env,
+                                capture_output=True,text=True,timeout=15)
+        assert result.returncode==2 and not result.stdout, result.stdout+result.stderr
+
+def fingerprint():
+    return {p.name:hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in board.parent.glob('kanban.db*')}
+
+def readonly(s):
+    before = fingerprint()
+    try:
+        data(s)
+        assert run(s).returncode==0
+        assert fingerprint()==before
+    finally:
+        # The bad mutant writes user_version. Restore fixture for other cases.
+        if fingerprint()!=before:
+            for p in board.parent.glob('kanban.db*'):
+                p.unlink()
+            with sqlite3.connect(board) as db:
+                db.executescript((repo/'scripts/fixtures/run-report.sql').read_text())
+
+def producer(s):
+    # Drive the actual codex-run.sh attempt boundary with a zero-cost Codex stub.
+    work = root/'producer-work'
+    work.mkdir(exist_ok=True)
+    subprocess.run(['git','init','-q',str(work)], check=True, capture_output=True)
+    binary = root/'codex-stub'
+    binary.write_text('#!/bin/sh\nif [ "$1" = --version ]; then echo stub; exit 0; fi\n'
+                      'echo \'{"type":"thread.started","thread_id":"missing-rollout"}\'\n'
+                      'echo \'{"type":"turn.completed","usage":{}}\'\n')
+    binary.chmod(0o755)
+    runtime = root/'runtime'
+    shutil.rmtree(runtime, ignore_errors=True)
+    runtime.mkdir()
+    (runtime/'contract.md').write_text('fixture contract\n')
+    target = state/'lane-usage/report-producer.jsonl'
+    target.unlink(missing_ok=True)
+    penv = dict(env, HERMES_KANBAN_BOARD='report', FORGE_CODEX_BIN=str(binary),
+                FORGE_LANE_RUNTIME=str(runtime), FORGE_LANE_PARK_ROOT=str(root/'parks'),
+                FORGE_CODEX_MAX_RUN_MIN='0', CODEX_HOME=str(home/'.codex'))
+    result = subprocess.run(['bash',str(s/'codex-run.sh'),str(work),'run-report','producer'],
+                            env=penv, capture_output=True, text=True, timeout=20)
+    assert result.returncode==0, result.stdout+result.stderr
+    assert 'lane usage:' in result.stderr and not target.exists(), result.stdout+result.stderr
+    # Also test a successful write, last cumulative event, and an unwritable root.
+    good = subprocess.run(['bash',str(s/'lane-usage.sh'),'report','producer','1','rollout'], env=env,
+                          capture_output=True, text=True, timeout=10)
+    assert good.returncode==0
+    record=json.loads(target.read_text())
+    assert record['schema']=='forge.lane-usage.v1' and record['total_token_usage']==usage(70)
+    assert record['attempt']=='1' and record['recorded_at'].endswith('+00:00')
+    assert record['board']=='report' and record['task']=='producer' and record['codex_session']=='rollout'
+    badenv=dict(env, FORGE_STATE_ROOT=str(binary))
+    failed = subprocess.run(['bash',str(s/'lane-usage.sh'),'report','producer','2','rollout'],env=badenv,
+                            capture_output=True,text=True,timeout=10)
+    assert failed.returncode==0 and len(failed.stderr.splitlines())==1
+
+cases = [
+ ('report-known-unknown',split,'run-report.py',
+  'missing_bounces = max(0, len(bounce_events) - gate_bounces - recorded_bounces)','missing_bounces = 0'),
+ ('report-estimated-list-price',list_price,'run-report.py',
+  'else "estimated_list_price"','else "billed"'),
+ ('report-engine-token-usage',judge_usage,'run-report.py',
+  'fields += ("cache_read_input_tokens",)','fields += ()'),
+ ('report-gate-bounce-is-not-judge',gate_bounce,'run-report.py',
+  'gate_bounces = sum(max(event_stages.count(stage), sum(', 'gate_bounces = 0 * sum(max(event_stages.count(stage), sum('),
+ ('report-lane-session-shortfall',lane_shortfall,'run-report.py',
+  'missing_sessions = max(0, lane_runs - len(latest))','missing_sessions = 0'),
+ ('report-compressed-rollout',compressed_rollout,'lane-usage.py',
+  'rollout-*-{session}.jsonl.zst','rollout-*-{session}.jsonl.zst.disabled'),
+ ('report-subscription',subscription,'run-report.py',
+  'subscription = engine == "codex" or cost.get("cost_basis") == "subscription"','subscription = False'),
+ ('report-cumulative-lane',cumulative,'run-report.py',
+  'latest[record["codex_session"]] = record.get("total_token_usage")',
+  'latest[record["codex_session"]] = {k: (latest.get(record["codex_session"]) or {}).get(k, 0) + v for k, v in record["total_token_usage"].items()}'),
+ ('report-rollout-last-count',fallback,'lane-usage.py',
+  'last = (payload.get("info") or {}).get("total_token_usage")',
+  'last = last or (payload.get("info") or {}).get("total_token_usage")'),
+ ('report-archive-and-final-fallback',rounds,'run-report.py',
+  'rounds.append(dict(source="latest-final-only", action=latest.get("verdict"), payload=latest))','pass'),
+ ('report-time-events',timing,'run-report.py','else now if r.get("status") == "running" else None','else 250 if r.get("status") == "running" else None'),
+ ('report-operator-touches',touches,'run-report.py','return False\n    kind = event["kind"]','return True\n    kind = event["kind"]'),
+ ('report-missing-time-history',missing_times,'run-report.py',
+  'active[role] = measured(values or [None])','active[role] = measured(values or [0])'),
+ ('report-cli-errors',cli,'run-report.py','sys.exit(2)','sys.exit(0)'),
+ ('report-never-writes-board',readonly,'run-report.py','result = report(snapshot, args.board,',
+  'sqlite3.connect(source).execute("PRAGMA user_version=99")\n        result = report(snapshot, args.board,'),
+ ('lane-usage-producer-best-effort',producer,'codex-run.sh',
+  '"$SCRIPT_DIR/lane-usage.sh" "${HERMES_KANBAN_BOARD:-}" "$TASK_ID" "$RUN_ID:$ATTEMPT" "${SESSION_ID:-}" || :',
+  '"$SCRIPT_DIR/lane-usage.sh" "${HERMES_KANBAN_BOARD:-}" "$TASK_ID" "$RUN_ID:$ATTEMPT" "${SESSION_ID:-}" || :\n  [ -f "${FORGE_STATE_ROOT}/lane-usage/${HERMES_KANBAN_BOARD}-$TASK_ID.jsonl" ] || return 17'),
+]
+for name, check, filename, old, new in cases:
+    try:
+        scripts = repo/'scripts'
+        check(scripts)
+        mutant = root/name
+        shutil.copytree(scripts, mutant, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
+        path = mutant/filename
+        source = path.read_text()
+        assert source.count(old)==1, 'mutation anchor absent or ambiguous'
+        path.write_text(source.replace(old,new))
+        try:
+            check(mutant)
+        except (AssertionError, ValueError, OSError, subprocess.SubprocessError):
+            pass
+        else:
+            raise AssertionError('diagnostic accepted its mutant')
+        print(name+'\tpass\tbaseline passed; mutant rejected')
+    except SkipCase as exc:
+        print(name+'\tskip\t'+str(exc))
+    except Exception as exc:
+        print(name+'\tfail\t'+str(exc).replace('\n',' ')[:1600])
+PY
+  then
+    bad "report-harness" "whole-run diagnostics could not execute"
+  fi
+  while IFS=$'\t' read -r name result detail; do
+    if [ "$result" = pass ]; then ok "$name ($detail)"
+    elif [ "$result" = skip ]; then skip "$name" "$detail"
+    else bad "$name" "$detail"; fi
+  done < "$results"
+}
+
 wants metrics   && run_metrics_group
+wants metrics   && run_report_cases
 wants metrics   && run_metrics_help_cases
 wants metrics   && run_snapshot_cases
 
@@ -11877,7 +12284,7 @@ CTSTUB
     for f in "$sd"/*.sh "$sd"/*.py; do
       [ -f "$f" ] || continue
       case "$(basename "$f")" in
-        verify.sh|preflight.sh|worker-env-probe.py) continue;;   # the harness; the preflight, which reads the token itself to probe it; and the probe, which runs a STUB claude through the helper on purpose
+        verify.sh|preflight.sh|worker-env-probe.py|run-report.py) continue;;   # the harness; the preflight, which reads the token itself to probe it; the probe, which runs a STUB claude through the helper on purpose; and the run report, which only names the engine in verdict records and never runs it
       esac
       first="$(grep -vE '^[[:space:]]*#' "$f" | grep -nE "(^|[^-[:alnum:]_./])claude[[:space:]].*(-p|--print)([[:space:]]|\$)|[\"']claude[\"']" | head -1 | cut -d: -f1)"
       [ -n "$first" ] || continue

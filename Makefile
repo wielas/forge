@@ -117,7 +117,7 @@ validate:                      ## sanity-check skill frontmatter + shell syntax
 	done
 	@bash -n install.sh hermes/board-bootstrap.sh hermes/board-sync.sh hermes/profiles-bootstrap.sh \
 	  scripts/preflight.sh scripts/metrics.sh scripts/verify.sh scripts/prejudge.sh \
-	  scripts/lane.sh scripts/lane-handoff.sh \
+	  scripts/lane.sh scripts/lane-handoff.sh scripts/lane-usage.sh \
 	  scripts/lane-setup.sh scripts/lane-blast-radius.sh scripts/codex-run.sh \
 	  scripts/new-dest.sh scripts/worktree-sweep.sh scripts/board-snapshot.sh \
 	  scripts/roadmap-check.sh scripts/touches-exempt.sh scripts/merge-gate.sh \
