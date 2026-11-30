@@ -5,25 +5,10 @@
 #
 # WHY THIS EXISTS.
 #
-# ADR-0018 reduced three model pins to ONE machine-readable source,
-# `scripts/model-pins.sh`. It did not reduce the number of places a swap must
-# touch: the prose copies remain, because a skill body and a state document
-# must still SAY what is pinned. So a swap is still three checked-in edits in
-# three different shapes, each read by a different `sed`:
-#
-#   scripts/model-pins.sh        four assignments      SOURCED (ADR-0018 D18.2)
-#   docs/state.md   env block    prose, vendor-STRIPPED    cli/model-pin-documented
-#                                prose, `codex pinned M E` cli/codex-pin-documented
-#   skills/forge-lane/SKILL.md   prose, (`M`, reasoning `E`) a sed RANGE anchored
-#                                                            on two English sentences
-#
-# Every one of those readers is anchored to text a human is expected to keep
-# intact, which is F65: reword the anchor and the extraction yields the empty
-# string — the guard goes BLIND, not red. Doing the three edits by hand is how
-# a pin ships half-applied, and F22 measured what that costs (a pin that moved
-# mid-run confounded the one chunk that failed, because nothing recorded it had
-# moved). This command makes the checked-in half one action, and then READS
-# BACK through the very extractions the suite uses.
+# Model pins have one machine-readable source, `scripts/model-pins.sh`.
+# This command updates that file and the pin stated in the lane skill, then
+# reads both back through the same extractions used by the conformance suite.
+# Documentation points to the source and is free to change shape.
 #
 # AND WHY IT VALIDATES, which is the larger half of its value. Nothing in this
 # repository checks that a model id RESOLVES; every check compares strings to
@@ -71,10 +56,10 @@
 #
 # Exit codes:
 #   0  ran and made no unfinished change: the plan was printed (dry run), or
-#      APPLY=1 wrote all three sites and every readback agreed.
+#      APPLY=1 wrote both sites and every readback agreed.
 #   1  a write was made and then FAILED its readback. A restore from backup is
-#      ATTEMPTED for all three files; the diagnostic names which extraction
-#      disagreed and then either confirms the three files were RESTORED (the
+#      ATTEMPTED for both files; the diagnostic names which extraction
+#      disagreed and then either confirms the two files were RESTORED (the
 #      tree is as it was) or, if a restoring `cp` itself failed, names which
 #      file could not be put back and reports the tree HALF-APPLIED instead of
 #      claiming a clean restore it never verified. The readback disagreeing is
@@ -117,17 +102,16 @@ help_text() {
 say() { printf '%s\n' "$*"; }
 refuse() { printf 'set-model: %s\n' "$*" >&2; exit 2; }
 
-# --- where the three sites are -----------------------------------------------
+# --- where the two sites are -----------------------------------------------
 # dirname "$0" and NOT `readlink -f` / `pwd -P` / `git rev-parse --show-toplevel`.
 # The conformance suite runs this script through a SYMLINK inside a fixture
 # repo; every one of those resolves the symlink back to the real checkout, and
-# the mutation cases would then edit the live docs/state.md and
-# skills/forge-lane/SKILL.md. A mutation harness that mutates the worktree in
-# place leaves a defect the pushed head and CI cannot see.
+# the mutation cases would then edit the live model pins and lane skill. A
+# mutation harness that mutates the worktree in place leaves a defect the
+# pushed head and CI cannot see.
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)" || refuse "cannot resolve my own directory"
 ROOT="${SCRIPT_DIR%/*}"
 PIN_FILE="$ROOT/scripts/model-pins.sh"
-STATE_FILE="$ROOT/docs/state.md"
 LANE_FILE="$ROOT/skills/forge-lane/SKILL.md"
 
 OPENROUTER_URL="${FORGE_SET_MODEL_CATALOG_URL:-https://openrouter.ai/api/v1/models}"
@@ -182,7 +166,6 @@ fi
 
 # --- the current pins, SOURCED (ADR-0018 D18.2 — `source` is the only parser) -
 [ -r "$PIN_FILE" ] || refuse "$PIN_FILE is missing or unreadable"
-[ -r "$STATE_FILE" ] || refuse "$STATE_FILE is missing or unreadable"
 [ -r "$LANE_FILE" ] || refuse "$LANE_FILE is missing or unreadable"
 
 read_pins() { # sets PIN_ROUTER/PIN_DRIVER/PIN_CODEX_MODEL/PIN_CODEX_EFFORT
@@ -332,40 +315,20 @@ if [ "$NEW_CODEX_MODEL" != "$PIN_CODEX_MODEL" ] || [ "$NEW_CODEX_EFFORT" != "$PI
   check_codex_pair "$NEW_CODEX_MODEL" "$NEW_CODEX_EFFORT"
 fi
 
-# --- the three rewrites ---------------------------------------------------
-# state.md names the models WITHOUT their vendor prefix, because
-# cli/model-pin-documented compares on `${pin#*/}`. Router and driver are
-# identical today and one string satisfies both greps — but they need not be,
-# and a rewrite that assumed they were would name only one of a split pair and
-# leave the other unstated while the check still passed on the substring it
-# found. When they differ the block names BOTH, labelled.
-STRIPPED_ROUTER="${NEW_ROUTER#*/}"
-STRIPPED_DRIVER="${NEW_DRIVER#*/}"
-if [ "$NEW_ROUTER" = "$NEW_DRIVER" ]; then
-  STATE_MODELS="$STRIPPED_DRIVER"
-else
-  STATE_MODELS="router $STRIPPED_ROUTER, driver $STRIPPED_DRIVER"
-fi
-
+# --- the two rewrites -----------------------------------------------------
 # Every anchor is asserted to match EXACTLY ONCE before anything is written. A
 # `sed` that matched nothing is silent, and silence here is a half-applied
 # swap; a `sed` that matched twice would rewrite prose nobody was pointing at.
-STATE_ANCHOR='forge-digest (.*) · codex pinned '
 LANE_ANCHOR='^- Model: the pin lives in `scripts/model-pins.sh` (`.*`, reasoning `.*`)'
-# `grep -c`, BRE, and deliberately NOT `-E`: both anchors carry literal
+# `grep -c`, BRE, and deliberately NOT `-E`: the lane anchor carries literal
 # parentheses, and in an ERE `(` opens a group — the lane anchor would then
 # demand a backtick where the file has `(`, match nothing, and refuse every run
 # while looking like a careful guard.
 anchor_count() { grep -c "$1" "$2" 2>/dev/null || true; }
 
-n="$(anchor_count '^profiles: forge-orchestrator' "$STATE_FILE")"
-[ "$n" = 1 ] || refuse "$STATE_FILE has $n lines starting 'profiles: forge-orchestrator', expected 1 — the environment block cli/model-pin-documented reads has moved (F65)"
-n="$(anchor_count "$STATE_ANCHOR" "$STATE_FILE")"
-[ "$n" = 1 ] || refuse "$STATE_FILE has $n lines matching 'forge-digest (…) · codex pinned …', expected 1 — the line this command rewrites has moved (F65)"
 n="$(anchor_count "$LANE_ANCHOR" "$LANE_FILE")"
 [ "$n" = 1 ] || refuse "$LANE_FILE has $n lines matching the forge-lane §4 Model bullet, expected 1 — the sed RANGE in verify.sh's load_checked_in_codex_pins is anchored to it (F65)"
 
-OLD_STATE_LINE="$(grep "$STATE_ANCHOR" "$STATE_FILE")"
 OLD_LANE_LINE="$(grep "$LANE_ANCHOR" "$LANE_FILE")"
 
 say ""
@@ -375,8 +338,6 @@ say "    FORGE_PIN_ROUTER       $PIN_ROUTER -> $NEW_ROUTER"
 say "    FORGE_PIN_DRIVER       $PIN_DRIVER -> $NEW_DRIVER"
 say "    FORGE_PIN_CODEX_MODEL  $PIN_CODEX_MODEL -> $NEW_CODEX_MODEL"
 say "    FORGE_PIN_CODEX_EFFORT $PIN_CODEX_EFFORT -> $NEW_CODEX_EFFORT"
-say "  $STATE_FILE"
-say "    - $OLD_STATE_LINE"
 say "  $LANE_FILE"
 say "    - $OLD_LANE_LINE"
 
@@ -389,26 +350,25 @@ fi
 BACKUP="$(mktemp -d "${TMPDIR:-/tmp}/set-model.XXXXXX")" || refuse "cannot create a backup directory"
 cleanup() { [ -n "${BACKUP:-}" ] && rm -rf "$BACKUP"; }
 trap cleanup EXIT
-cp "$PIN_FILE" "$BACKUP/pins" && cp "$STATE_FILE" "$BACKUP/state" && cp "$LANE_FILE" "$BACKUP/lane" \
-  || refuse "cannot back up the three files; refusing to write without a way back"
+cp "$PIN_FILE" "$BACKUP/pins" && cp "$LANE_FILE" "$BACKUP/lane" \
+  || refuse "cannot back up the two files; refusing to write without a way back"
 
 restore_and_die() { # $1=diagnostic
-  # Each cp is checked on its own. The three writes above are coupled (a
+  # Each cp is checked on its own. The two writes above are coupled (a
   # backup that could not be read would have refused the write too), but the
-  # three RESTORES are not: nothing stops one cp from failing while its
+  # two RESTORES are not: nothing stops one cp from failing while its
   # neighbours succeed, and claiming "RESTORED" when that happened would be
   # exactly the unverified assertion this whole command exists to refuse.
   local failed=""
   cp "$BACKUP/pins"  "$PIN_FILE"   || failed="$failed $PIN_FILE"
-  cp "$BACKUP/state" "$STATE_FILE" || failed="$failed $STATE_FILE"
   cp "$BACKUP/lane"  "$LANE_FILE"  || failed="$failed $LANE_FILE"
   failed="${failed# }"
   printf 'set-model: %s\n' "$1" >&2
   if [ -z "$failed" ]; then
-    printf 'set-model: the three files were RESTORED from backup; the tree is as it was.\n' >&2
+    printf 'set-model: the two files were RESTORED from backup; the tree is as it was.\n' >&2
   else
     printf 'set-model: RESTORE FAILED for: %s\n' "$failed" >&2
-    printf 'set-model: the automatic restore did NOT complete — the tree is now HALF-APPLIED. The file(s) named above could not be put back and may still hold the value this run just wrote; any of the three not named above was restored to its old value. Check all three files by hand before touching this pin again.\n' >&2
+    printf 'set-model: the automatic restore did NOT complete — the tree is now HALF-APPLIED. The file(s) named above could not be put back and may still hold the value this run just wrote; any file not named above was restored to its old value. Check both files by hand before touching this pin again.\n' >&2
   fi
   exit 1
 }
@@ -425,12 +385,6 @@ rewrite "$PIN_FILE" "
   s|^FORGE_PIN_CODEX_EFFORT=\".*\"\$|FORGE_PIN_CODEX_EFFORT=\"$NEW_CODEX_EFFORT\"|
 " || restore_and_die "could not rewrite $PIN_FILE"
 
-# The prefix and the ` · codex pinned ` join are CAPTURED, not retyped, so the
-# indentation and the separator survive verbatim.
-rewrite "$STATE_FILE" \
-  "s|^\\(.*forge-digest (\\)[^)]*\\() · codex pinned \\).*\$|\\1$STATE_MODELS\\2$NEW_CODEX_MODEL $NEW_CODEX_EFFORT|" \
-  || restore_and_die "could not rewrite $STATE_FILE"
-
 # One line in, one line out. skills/forge-lane/SKILL.md is at its
 # cli/skill-body-budget ceiling of 308 lines; adding one would redden the suite.
 rewrite "$LANE_FILE" \
@@ -439,8 +393,8 @@ rewrite "$LANE_FILE" \
 
 # --- READ BACK through the SAME extractions the suite performs ---------------
 # profiles-bootstrap.sh's doctrine: a write is not done until the reader agrees.
-# These `sed` programs are deliberate duplicates of scripts/verify.sh's
-# load_model_pins, load_checked_in_codex_pins and its env_block extraction — if
+# The source read and lane `sed` program mirror scripts/verify.sh's
+# load_model_pins and load_checked_in_codex_pins — if
 # one of those anchors is ever rewritten, this must be rewritten with it, and
 # cli/set-model-readback-mirrors-the-suite asserts they still name each other.
 read_pins || restore_and_die "the rewritten $PIN_FILE no longer sources four FORGE_PIN_* values"
@@ -448,17 +402,6 @@ read_pins || restore_and_die "the rewritten $PIN_FILE no longer sources four FOR
 [ "$PIN_DRIVER" = "$NEW_DRIVER" ] || restore_and_die "readback: $PIN_FILE sources FORGE_PIN_DRIVER='$PIN_DRIVER', expected '$NEW_DRIVER'"
 [ "$PIN_CODEX_MODEL" = "$NEW_CODEX_MODEL" ] || restore_and_die "readback: $PIN_FILE sources FORGE_PIN_CODEX_MODEL='$PIN_CODEX_MODEL', expected '$NEW_CODEX_MODEL'"
 [ "$PIN_CODEX_EFFORT" = "$NEW_CODEX_EFFORT" ] || restore_and_die "readback: $PIN_FILE sources FORGE_PIN_CODEX_EFFORT='$PIN_CODEX_EFFORT', expected '$NEW_CODEX_EFFORT'"
-
-env_block="$(sed -n '/^profiles: forge-orchestrator/,/codex pinned/p' "$STATE_FILE")"
-[ -n "$env_block" ] || restore_and_die "readback: $STATE_FILE has no 'profiles: forge-orchestrator … codex pinned' environment block, which is what cli/model-pin-documented reads"
-printf '%s' "$env_block" | grep -Fq "$STRIPPED_ROUTER" \
-  || restore_and_die "readback: the environment block in $STATE_FILE does not name the router as '$STRIPPED_ROUTER'"
-printf '%s' "$env_block" | grep -Fq "$STRIPPED_DRIVER" \
-  || restore_and_die "readback: the environment block in $STATE_FILE does not name the driver as '$STRIPPED_DRIVER'"
-
-state_pair="$(sed -n 's/.*codex pinned \([^[:space:]]*\)[[:space:]]\([^[:space:]]*\).*/\1 \2/p' "$STATE_FILE" | head -1)"
-[ "$state_pair" = "$NEW_CODEX_MODEL $NEW_CODEX_EFFORT" ] \
-  || restore_and_die "readback: cli/codex-pin-documented's extraction reads '$state_pair' out of $STATE_FILE, expected '$NEW_CODEX_MODEL $NEW_CODEX_EFFORT'"
 
 lane_pair="$(sed -n '/^- Model: the pin lives in `scripts\/model-pins.sh`/,/completion metadata\./p' "$LANE_FILE" \
   | tr '\n' ' ' \
@@ -480,10 +423,10 @@ say "suggested commit message:"
 say ""
 say "    pins: router $NEW_ROUTER, driver $NEW_DRIVER, codex $NEW_CODEX_MODEL/$NEW_CODEX_EFFORT"
 say ""
-say "    Written by scripts/set-model.sh across the three checked-in sites"
-say "    (scripts/model-pins.sh, docs/state.md, skills/forge-lane/SKILL.md) and"
-say "    read back through the extractions cli/model-pin-documented and"
-say "    cli/codex-pin-documented perform."
+say "    Written by scripts/set-model.sh across the two checked-in sites"
+say "    (scripts/model-pins.sh, skills/forge-lane/SKILL.md) and"
+say "    read back through the pin source and the extraction that"
+say "    cli/codex-pin-documented performs."
 if [ -n "$UNVERIFIED_NOTES" ]; then
   say ""
   say "    FORGE_SET_MODEL_UNVERIFIED=1 — these values were NOT confirmed against"

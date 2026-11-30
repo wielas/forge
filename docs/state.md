@@ -98,13 +98,8 @@ forge go <board> --project /absolute/path/to/project --branch-suffix <s>
 - `~/forge-evidence`: private run evidence; do not commit private product contents.
 - [Operator guide](operator-guide.md): detailed setup and recovery commands.
 
+Recorded tool versions live in [`hermes/recorded-environment`](../hermes/recorded-environment); preflight warns when the host drifts.
+
 ## Checked-in model defaults
 
-This block is maintained by `scripts/set-model.sh` and checked against
-`scripts/model-pins.sh`; its exact shape is part of that command's current interface.
-Per-card overrides and actual run metadata take precedence over these defaults.
-
-```
-profiles: forge-orchestrator, forge-codex-lane, forge-verifier,
-          forge-digest (glm-5.3-flash) · codex pinned gpt-5.6-luna xhigh
-```
+Model defaults live in [`scripts/model-pins.sh`](../scripts/model-pins.sh); change them with [`scripts/set-model.sh`](../scripts/set-model.sh).

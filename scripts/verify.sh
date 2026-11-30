@@ -570,21 +570,24 @@ check_skill_rubric_paths() { # $1=repo root; diagnostics on stdout
   return "$bare"
 }
 
+# A moved or duplicated mutation anchor is a test failure, never a no-op.
+mutate_exact_line() { # $1=source $2=mutant $3=old line $4=new line
+  VERIFY_MUTATE_BEFORE="$3" VERIFY_MUTATE_AFTER="$4" awk '
+    $0 == ENVIRON["VERIFY_MUTATE_BEFORE"] { print ENVIRON["VERIFY_MUTATE_AFTER"]; n++; next }
+    { print }
+    END { if (n != 1) exit 1 }
+  ' "$1" > "$2"
+}
+
 CHECKED_LANE_MODEL=""; CHECKED_LANE_EFFORT=""
-CHECKED_STATE_MODEL=""; CHECKED_STATE_EFFORT=""
 load_checked_in_codex_pins() {
-  local lane_pair state_pair
+  local lane_pair
   lane_pair="$(sed -n '/^- Model: the pin lives in `scripts\/model-pins.sh`/,/completion metadata\./p' \
                     skills/forge-lane/SKILL.md \
     | tr '\n' ' ' \
     | sed -n 's/.*(`\([^`]*\)`, reasoning[[:space:]]*`\([^`]*\)`).*/\1 \2/p')"
-  state_pair="$(sed -n \
-    's/.*codex pinned \([^[:space:]]*\)[[:space:]]\([^[:space:]]*\).*/\1 \2/p' \
-    docs/state.md | head -1)"
   read -r CHECKED_LANE_MODEL CHECKED_LANE_EFFORT <<< "$lane_pair"
-  read -r CHECKED_STATE_MODEL CHECKED_STATE_EFFORT <<< "$state_pair"
-  [ -n "$CHECKED_LANE_MODEL" ] && [ -n "$CHECKED_LANE_EFFORT" ] \
-    && [ -n "$CHECKED_STATE_MODEL" ] && [ -n "$CHECKED_STATE_EFFORT" ]
+  [ -n "$CHECKED_LANE_MODEL" ] && [ -n "$CHECKED_LANE_EFFORT" ]
 }
 
 # The model pins have ONE source: scripts/model-pins.sh (ADR-0018), and
@@ -636,32 +639,31 @@ model_pin_file_data_diagnostic() { # $1=pin file; diagnostics on stdout, 1 if no
   return 0
 }
 
-codex_pin_agreement_diagnostic() { # $1=pin file; the pin file vs forge-lane §4 vs state.md
+codex_pin_agreement_diagnostic() { # $1=pin file; the pin file vs forge-lane §4
   local file="$1" pinned
   if ! load_model_pins "$file"; then
     echo "could not source $file for FORGE_PIN_CODEX_MODEL/FORGE_PIN_CODEX_EFFORT — the check went blind, which is not a pass (F65)"
     return 1
   fi
   if ! load_checked_in_codex_pins; then
-    echo "could not parse the model-and-effort pair from forge-lane §4 and docs/state.md — the check went blind, which is not a pass (F65)"
+    echo "could not parse the model-and-effort pair from forge-lane §4 — the check went blind, which is not a pass (F65)"
     return 1
   fi
   pinned="$PIN_CODEX_MODEL/$PIN_CODEX_EFFORT"
-  if [ "$pinned" != "$CHECKED_LANE_MODEL/$CHECKED_LANE_EFFORT" ] \
-     || [ "$pinned" != "$CHECKED_STATE_MODEL/$CHECKED_STATE_EFFORT" ]; then
-    echo "$file pins '$pinned'; forge-lane §4 pins '$CHECKED_LANE_MODEL/$CHECKED_LANE_EFFORT'; docs/state.md pins '$CHECKED_STATE_MODEL/$CHECKED_STATE_EFFORT'"
+  if [ "$pinned" != "$CHECKED_LANE_MODEL/$CHECKED_LANE_EFFORT" ]; then
+    echo "$file pins '$pinned'; forge-lane §4 pins '$CHECKED_LANE_MODEL/$CHECKED_LANE_EFFORT'"
     return 1
   fi
   return 0
 }
 
-# The two ADR-0018 D18.2 refusal arms of cli/model-pin-documented, factored out
+# The two ADR-0018 D18.2 refusal arms of cli/model-pin-is-sourced, factored out
 # so the SAME helper judges the real hermes/profiles-bootstrap.sh and the
 # mutation probes below it. Since ADR-0018 the router/driver values are
 # SOURCED out of scripts/model-pins.sh rather than sed out of the bootstrap
 # script; this asserts the bootstrap still COMPOSES its defaults from
 # $FORGE_PIN_ROUTER/$FORGE_PIN_DRIVER and names no pin value literally —
-# re-hardcoding today's value would leave the pin file, state.md and every
+# re-hardcoding today's value would leave the pin file and every
 # live profile agreeing while the source of truth had silently forked in two.
 model_pin_bootstrap_shape_diagnostic() { # $1=bootstrap file (or a mutated copy)  $2=router pin  $3=driver pin; empty stdout + rc 0 on success, else a message on stdout and rc 1
   local bootstrap="$1" pin_router="$2" pin_driver="$3"
@@ -1325,9 +1327,9 @@ FXMD
         "a missing pin file must be named and reported blind-not-passed (got: ${pin_diag:-no diagnostic})"
   fi
 
-  # The Codex pin has three checked-in statements now: the pin file, the lane
-  # contract and the environment record. This half deliberately never reads
-  # $HOME, so CI can catch drift without an operator config.
+  # The Codex pin has two checked-in statements: the pin file and the lane
+  # contract. This half never reads $HOME, so CI can catch drift without an
+  # operator config.
   # There is no live half to pair it with any more: config/codex-pin-live, which
   # compared these against the operator's live ~/.codex/config.toml, was deleted
   # when scripts/codex-run.sh started PASSING the pin as -m and
@@ -1415,37 +1417,24 @@ FXMD
   # could have caught the bad pin on a pull request would never have run. The
   # live comparison stays in config/ as model-pin-live/<profile>.
   #
-  # state.md names the bare model without its vendor prefix, so compare on that.
-  # Since ADR-0018 the value is SOURCED out of scripts/model-pins.sh rather than
-  # sed out of profiles-bootstrap.sh. This case therefore also asserts that the
-  # bootstrap script still composes its defaults from that file and names no pin
-  # literally: re-hardcoding today's value at `MODEL_ROUTER=` would leave the pin
-  # file, state.md and every live profile agreeing while the source of truth had
-  # silently forked back into two.
-  local env_block bootstrap=hermes/profiles-bootstrap.sh
+  # Assert the bootstrap composes defaults from the canonical source rather
+  # than restating literal pins. Documentation no longer copies these values.
+  local bootstrap=hermes/profiles-bootstrap.sh
   local pins_loaded=0 shape_diag="" shape_rc=0
-  env_block="$(sed -n '/^profiles: forge-orchestrator/,/codex pinned/p' docs/state.md)"
   load_model_pins && pins_loaded=1
   if [ "$pins_loaded" = 1 ]; then
     shape_diag="$(model_pin_bootstrap_shape_diagnostic "$bootstrap" "$PIN_ROUTER" "$PIN_DRIVER")"; shape_rc=$?
   fi
   if [ "$pins_loaded" != 1 ]; then
-    bad "model-pin-documented" \
+    bad "model-pin-is-sourced" \
         "could not source $PIN_FILE for FORGE_PIN_ROUTER/FORGE_PIN_DRIVER — the check went blind, which is not a pass (F65)"
-  elif [ -z "$env_block" ]; then
-    bad "model-pin-documented" \
-        "docs/state.md has no 'profiles: forge-orchestrator … codex pinned' environment block to compare against"
   elif [ "$shape_rc" != 0 ]; then
-    bad "model-pin-documented" "$shape_diag"
-  elif printf '%s' "$env_block" | grep -Fq "${PIN_DRIVER#*/}" \
-    && printf '%s' "$env_block" | grep -Fq "${PIN_ROUTER#*/}"; then
-    ok "model-pin-documented ($PIN_DRIVER)"
+    bad "model-pin-is-sourced" "$shape_diag"
   else
-    bad "model-pin-documented" \
-        "$PIN_FILE pins '$PIN_ROUTER' / '$PIN_DRIVER'; docs/state.md's environment block does not name both"
+    ok "model-pin-is-sourced ($PIN_DRIVER)"
   fi
 
-  # MUTATION: prove model-pin-documented's two ADR-0018 D18.2 refusal arms can
+  # MUTATION: prove model-pin-is-sourced's two ADR-0018 D18.2 refusal arms can
   # actually fire. PR #64's four mutation cases never touch
   # hermes/profiles-bootstrap.sh, so these two arms have passed since they were
   # written only because the real file happens to satisfy them — never proven
@@ -1467,10 +1456,10 @@ FXMD
   { cat "$bootstrap"; printf '\n# fallback default: %s\n' "${PIN_ROUTER:-unset}"; } > "$mp_mut_literal"
 
   if cmp -s "$bootstrap" "$mp_mut_shape" || cmp -s "$bootstrap" "$mp_mut_literal"; then
-    bad "model-pin-documented-mutation-is-caught" \
+    bad "model-pin-is-sourced-mutation-is-caught" \
         "a mutation changed nothing against $bootstrap — the pattern it targets moved, so this probe proves nothing (F65)"
   elif [ "$pins_loaded" != 1 ]; then
-    bad "model-pin-documented-mutation-is-caught" \
+    bad "model-pin-is-sourced-mutation-is-caught" \
         "could not source $PIN_FILE to build the mutation probes — the check went blind, which is not a pass (F65)"
   else
     local shape_mut_diag shape_mut_rc literal_mut_diag literal_mut_rc
@@ -1478,9 +1467,9 @@ FXMD
     literal_mut_diag="$(model_pin_bootstrap_shape_diagnostic "$mp_mut_literal" "$PIN_ROUTER" "$PIN_DRIVER")"; literal_mut_rc=$?
     if [ "$shape_mut_rc" != 0 ] && printf '%s' "$shape_mut_diag" | grep -Fq 'does not compose its defaults' \
        && [ "$literal_mut_rc" != 0 ] && printf '%s' "$literal_mut_diag" | grep -Fq 'names a pin value literally'; then
-      ok "model-pin-documented-mutation-is-caught (wrong-shape and literal-pin bootstraps both refused)"
+      ok "model-pin-is-sourced-mutation-is-caught (wrong-shape and literal-pin bootstraps both refused)"
     else
-      bad "model-pin-documented-mutation-is-caught" \
+      bad "model-pin-is-sourced-mutation-is-caught" \
           "a bootstrap that stops composing \$FORGE_PIN_ROUTER/\$FORGE_PIN_DRIVER must be refused as wrong-shape (got rc=$shape_mut_rc '$shape_mut_diag'), and one hardcoding the pin value must be refused as literal (got rc=$literal_mut_rc '$literal_mut_diag')"
     fi
   fi
@@ -1494,7 +1483,7 @@ FXMD
   # FATAL — measured by the operator on 2026-09-26, landing epic S2.
   #
   # This case exists in the `cli` group, not `config`, for the reason
-  # model-pin-documented is here: `config` returns early without a live Hermes
+  # model-pin-is-sourced is here: `config` returns early without a live Hermes
   # and is not in CI, so the one assertion that could catch this on a pull
   # request would never run. It drives the REAL tracked script — the whole
   # thing, from `profile create` to the FATAL — against a `hermes` stub that
@@ -1596,11 +1585,123 @@ PBHERMES
     fi
   fi
 
+  # ---- preflight: recorded tool versions, independent of docs ------------
+  # Run only preflight's recorded-environment block, with isolated tool stubs.
+  # Both boundary markers must exist exactly once; a moved block fails loudly.
+  _pf_env_render() { # $1=preflight script $2=fixture repo $3=stub bin $4=hidden binary
+    local block
+    block="$(awk '
+      /^  # ---- the recorded environment IS the cause set / { start++; printing=1; next }
+      printing && /^  # THE GATE FOR F47\/F67/ { stop++; printing=0 }
+      printing { print }
+      END { if (start != 1 || stop != 1) exit 1 }
+    ' "$1")" || return 2
+    [ -n "$block" ] || return 2
+    ( set -uo pipefail
+      FORGE_DIR="$2"; PATH="$3:$PATH"; PF_ENV_HIDE="${4:-}"
+      pass() { printf 'PASS %s\n' "$*"; }
+      warn() { printf 'WARN %s\n' "$*"; }
+      say() { :; }
+      command() {
+        if [ "${1:-}" = -v ] && [ "${2:-}" = "$PF_ENV_HIDE" ]; then return 1; fi
+        builtin command "$@"
+      }
+      eval "$block"
+    )
+  }
+  _pf_env_check() { # $1=preflight script; same assertions for real and mutants
+    local lab="$TMPROOT/preflight-recorded-env" tool version out rc
+    rm -rf "$lab"
+    mkdir -p "$lab/repo/hermes" "$lab/repo/docs" "$lab/bin" || return 1
+    # The checked-in data is exercised too: missing, duplicate or malformed
+    # required records must not turn the positive control into a pass.
+    cp hermes/recorded-environment "$lab/record" || return 1
+    for tool in hermes codex claude gh uv copier; do
+      version="$(awk -v tool="$tool" '$1 == tool { n++; v=$2; if (NF != 2 || $2 !~ /^[0-9]+\.[0-9]+(\.[0-9]+)?$/) bad=1 } END { if (n == 1 && !bad) print v }' "$lab/record")"
+      [ -n "$version" ] || return 1
+      printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s"\n' "$version" > "$lab/bin/$tool"
+      chmod +x "$lab/bin/$tool"
+    done
+    cp "$lab/record" "$lab/repo/hermes/recorded-environment"
+    # Retired prose anchors can say anything without changing the result.
+    printf 'Hermes 0.0.0 · codex-cli 0.0.0 · Claude Code 0.0.0 · gh 0.0.0\n' > "$lab/repo/docs/state.md"
+    out="$(_pf_env_render "$1" "$lab/repo" "$lab/bin" "")"; rc=$?
+    [ "$rc" = 0 ] && [ "$out" = 'PASS hermes/recorded-environment matches the host (6/6 tools)' ] || return 1
+
+    # Drift remains advisory, and cannot also announce a pass.
+    awk '$1 == "codex" { $2="999.999.999" } { print }' "$lab/record" > "$lab/repo/hermes/recorded-environment"
+    out="$(_pf_env_render "$1" "$lab/repo" "$lab/bin" "")"; rc=$?
+    [ "$rc" = 0 ] && ! printf '%s' "$out" | grep -q '^PASS ' \
+      && printf '%s' "$out" | grep -Fq 'WARN hermes/recorded-environment has drifted: codex-cli(recorded 999.999.999, live ' || return 1
+    # A blind record must still be named alongside another tool's drift.
+    sed '/^claude /d' "$lab/repo/hermes/recorded-environment" > "$lab/partial"
+    mv "$lab/partial" "$lab/repo/hermes/recorded-environment"
+    out="$(_pf_env_render "$1" "$lab/repo" "$lab/bin" "")"; rc=$?
+    [ "$rc" = 0 ] && ! printf '%s' "$out" | grep -q '^PASS ' \
+      && printf '%s' "$out" | grep -Fq 'has drifted:' \
+      && printf '%s' "$out" | grep -Fq 'WARN could not compare recorded vs live for: Claude Code(unparsed on one side)' || return 1
+
+    # Malformed and duplicate data must be blind rather than accepted.
+    local kind
+    for kind in malformed duplicate; do
+      cp "$lab/record" "$lab/repo/hermes/recorded-environment"
+      if [ "$kind" = malformed ]; then
+        printf 'codex not-a-version\n' >> "$lab/repo/hermes/recorded-environment"
+      else
+        awk '$1 == "codex"' "$lab/record" >> "$lab/repo/hermes/recorded-environment"
+      fi
+      out="$(_pf_env_render "$1" "$lab/repo" "$lab/bin" "")"; rc=$?
+      [ "$rc" = 0 ] && ! printf '%s' "$out" | grep -q '^PASS ' \
+        && printf '%s' "$out" | grep -Fq 'WARN could not compare recorded vs live for: codex-cli(unparsed on one side)' || return 1
+    done
+    cp "$lab/record" "$lab/repo/hermes/recorded-environment"
+    out="$(_pf_env_render "$1" "$lab/repo" "$lab/bin" hermes)"; rc=$?
+    [ "$rc" = 0 ] && ! printf '%s' "$out" | grep -q '^PASS ' \
+      && printf '%s' "$out" | grep -Fq 'WARN could not compare recorded vs live for: Hermes(recorded, but not on PATH)' || return 1
+    printf '#!/usr/bin/env bash\necho unparsed\n' > "$lab/bin/hermes"
+    out="$(_pf_env_render "$1" "$lab/repo" "$lab/bin" "")"; rc=$?
+    [ "$rc" = 0 ] && ! printf '%s' "$out" | grep -q '^PASS ' \
+      && printf '%s' "$out" | grep -Fq 'WARN could not compare recorded vs live for: Hermes(unparsed on one side)' || return 1
+
+    # Missing and empty files warn; neither is a silent skip or a pass.
+    for kind in empty missing; do
+      if [ "$kind" = empty ]; then : > "$lab/repo/hermes/recorded-environment"
+      else rm "$lab/repo/hermes/recorded-environment"; fi
+      out="$(_pf_env_render "$1" "$lab/repo" "$lab/bin" "")"; rc=$?
+      [ "$rc" = 0 ] && [ "$out" = 'WARN hermes/recorded-environment is missing, unreadable or empty.' ] || return 1
+    done
+  }
+  if _pf_env_check scripts/preflight.sh; then
+    ok "preflight-recorded-environment (match, drift, blind reads, missing data; independent of state.md)"
+  else
+    bad "preflight-recorded-environment" "the isolated recorded-environment check failed; missing extraction anchors are failures"
+  fi
+  local pf_env_mut="$TMPROOT/preflight-env-mutant.sh" pf_env_mut_ok=1
+  # Each mutant is judged by the SAME behavioral assertions as the real script.
+  if ! mutate_exact_line scripts/preflight.sh "$pf_env_mut" \
+       '  ENVLINE="$(cat "$FORGE_DIR/hermes/recorded-environment" 2>/dev/null)"' \
+       '  ENVLINE="$(cat "$FORGE_DIR/docs/state.md" 2>/dev/null)"' \
+     || _pf_env_check "$pf_env_mut"; then pf_env_mut_ok=0; fi
+  if ! mutate_exact_line scripts/preflight.sh "$pf_env_mut" \
+       '      elif [ "$_rec" != "$_live" ]; then' '      elif false; then' \
+     || _pf_env_check "$pf_env_mut"; then pf_env_mut_ok=0; fi
+  if ! mutate_exact_line scripts/preflight.sh "$pf_env_mut" \
+       '    if [ -n "$ENVBLIND" ]; then' '    if false; then' \
+     || _pf_env_check "$pf_env_mut"; then pf_env_mut_ok=0; fi
+  if ! mutate_exact_line scripts/preflight.sh "$pf_env_mut" \
+       '    warn "hermes/recorded-environment is missing, unreadable or empty."' '    :' \
+     || _pf_env_check "$pf_env_mut"; then pf_env_mut_ok=0; fi
+  if [ "$pf_env_mut_ok" = 1 ]; then
+    ok "preflight-recorded-environment-mutation-is-caught (prose parser, ignored drift, swallowed blindness, silent missing data)"
+  else
+    bad "preflight-recorded-environment-mutation-is-caught" "each anchor must exist and each script mutant must fail the same behavior check"
+  fi
+
   # ---- set-model: the checked-in half of a swap, as one command -----------
-  # scripts/set-model.sh writes the three sites judged above and reads them
+  # scripts/set-model.sh writes the two sites judged above and reads them
   # back through these same extractions. Every case below drives the REAL
   # script inside a FIXTURE repo — a symlinked scripts/set-model.sh beside
-  # copies of the three files — with $HOME and $PATH pointed at stub
+  # copies of the two files — with $HOME and $PATH pointed at stub
   # catalogues, rather than grepping its source. Grepping would assert the
   # shape of the code; what has to hold is the behaviour, and the two parted
   # company on 2026-08-07 with every string comparison in this repo agreeing.
@@ -1615,17 +1716,15 @@ PBHERMES
     # A SYMLINK on purpose. set-model.sh resolves its root with
     # `cd "$(dirname "$0")"` and NOT readlink -f / pwd -P / rev-parse, so the
     # fixture is what it edits; were it to resolve the link, every mutation
-    # below would rewrite the live docs/state.md and skills/forge-lane/SKILL.md
+    # below would rewrite the live model pins and lane skill
     # and leave a defect in the worktree that CI could not see.
     ln -sf "$REPO_ROOT/scripts/set-model.sh" "$lab/repo/scripts/set-model.sh" || return 1
     cp "$REPO_ROOT/scripts/model-pins.sh"      "$lab/repo/scripts/model-pins.sh" || return 1
-    cp "$REPO_ROOT/docs/state.md"              "$lab/repo/docs/state.md" || return 1
     cp "$REPO_ROOT/skills/forge-lane/SKILL.md" "$lab/repo/skills/forge-lane/SKILL.md" || return 1
     # Synthetic catalogues, never the operator's own: a CI runner has neither
     # ~/.codex nor ~/.hermes, so fixtures copied from a live machine would pass
     # here and vanish there. `router-alpha` and `driver-beta` are deliberately
-    # NOT substrings of one another — the state.md check greps both stripped
-    # ids, and a substring pair would let one string satisfy both.
+    # distinct so a dropped router or driver rewrite cannot satisfy both roles.
     cat > "$lab/home/openrouter.json" <<'SMJSON'
 {"data":[{"id":"fixture/router-alpha"},{"id":"fixture/driver-beta"},{"id":"z-ai/glm-5.3-flash"}]}
 SMJSON
@@ -1655,12 +1754,10 @@ SMJSON
   # against the tree the script was actually handed.
   _set_model_freeze() { # $1=lab
     cp "$1/repo/scripts/model-pins.sh"      "$1/pristine/pins" \
-      && cp "$1/repo/docs/state.md"              "$1/pristine/state" \
       && cp "$1/repo/skills/forge-lane/SKILL.md" "$1/pristine/lane"
   }
-  _set_model_unchanged() { # $1=lab -> 0 iff all three files are byte-identical
+  _set_model_unchanged() { # $1=lab -> 0 iff both files are byte-identical
     cmp -s "$1/repo/scripts/model-pins.sh"      "$1/pristine/pins" \
-      && cmp -s "$1/repo/docs/state.md"              "$1/pristine/state" \
       && cmp -s "$1/repo/skills/forge-lane/SKILL.md" "$1/pristine/lane"
   }
   # $1=lab $2=bin|offline $3=home|bare $4=APPLY $5=UNVERIFIED, then argv.
@@ -1674,20 +1771,11 @@ SMJSON
   }
   # The suite's OWN prose parser, pointed at a fixture root by cd-ing: the
   # globals it sets would be lost from a subshell, so the values are printed.
-  _set_model_checked_pairs() { # $1=fixture repo root -> "laneM laneE stateM stateE"
+  _set_model_checked_pairs() { # $1=fixture repo root -> "laneM laneE"
     ( cd "$1" 2>/dev/null || exit 1
       load_checked_in_codex_pins || exit 1
-      printf '%s %s %s %s\n' "$CHECKED_LANE_MODEL" "$CHECKED_LANE_EFFORT" \
-                             "$CHECKED_STATE_MODEL" "$CHECKED_STATE_EFFORT" )
+      printf '%s %s\n' "$CHECKED_LANE_MODEL" "$CHECKED_LANE_EFFORT" )
   }
-  # cli/model-pin-documented's conjunction, against an arbitrary state.md.
-  _set_model_block_names_both() { # $1=state.md $2=stripped router $3=stripped driver
-    local blk
-    blk="$(sed -n '/^profiles: forge-orchestrator/,/codex pinned/p' "$1")"
-    [ -n "$blk" ] || return 1
-    printf '%s' "$blk" | grep -Fq "$2" && printf '%s' "$blk" | grep -Fq "$3"
-  }
-
   # --- restore_and_die, LIFTED and RUN, for the one honest way in ------------
   # Reaching this path for real requires interfering with the script's own
   # private mktemp -d backup directory inside a sub-millisecond window between
@@ -1695,39 +1783,38 @@ SMJSON
   # script's readback disagree AND losing a backup file in that same window is
   # a contrivance this suite will not stage — so restore_and_die is lifted out
   # of the script text, exactly like implementer_model_line is in prejudge/,
-  # and run directly against a fixture where one backup source is UNREADABLE.
+  # and run directly against a fixture where one backup source is missing.
   # That is the one way in a reviewer could demonstrate honestly: it does not
   # touch the write, only the restore.
-  _set_model_restore_lab() { # $1=lab dir -> backup/{pins,state,lane}=OLD, tree/{pins.sh,state.md,SKILL.md}=NEW, backup/state UNREADABLE
+  _set_model_restore_lab() { # pins readable, lane backup absent
     local lab="$1"
     rm -rf "$lab"
     mkdir -p "$lab/backup" "$lab/tree" || return 1
-    printf 'OLD_PINS\n'  > "$lab/backup/pins"
-    printf 'OLD_STATE\n' > "$lab/backup/state"
-    printf 'OLD_LANE\n'  > "$lab/backup/lane"
-    printf 'NEW_PINS\n'  > "$lab/tree/pins.sh"
-    printf 'NEW_STATE\n' > "$lab/tree/state.md"
-    printf 'NEW_LANE\n'  > "$lab/tree/SKILL.md"
-    chmod 000 "$lab/backup/state"
+    printf 'OLD_PINS\n' > "$lab/backup/pins"
+    printf 'NEW_PINS\n' > "$lab/tree/pins.sh"
+    printf 'NEW_LANE\n' > "$lab/tree/SKILL.md"
   }
-  # $1=script to lift restore_and_die from $2=BACKUP dir $3=PIN_FILE $4=STATE_FILE $5=LANE_FILE $6=diagnostic
+  # $1=script $2=BACKUP $3=PIN_FILE $4=LANE_FILE $5=diagnostic
   _set_model_restore_render() {
     ( set -uo pipefail
-      BACKUP="$2"; PIN_FILE="$3"; STATE_FILE="$4"; LANE_FILE="$5"
-      eval "$(sed -n '/^restore_and_die() {/,/^}$/p' "$1")" || exit 1
-      restore_and_die "$6" ) 2>&1
+      BACKUP="$2"; PIN_FILE="$3"; LANE_FILE="$4"
+      local lifted
+      lifted="$(sed -n '/^restore_and_die() {/,/^}$/p' "$1")"
+      [ -n "$lifted" ] || exit 2
+      eval "$lifted" || exit 2
+      restore_and_die "$5" ) 2>&1
   }
 
   # --- POSITIVE CONTROL, and it is not optional. Every refusal case below
   # passes if the harness is broken in any way that makes the script refuse
   # unconditionally — a stub off PATH, an unhonoured HOME, a fixture root that
   # does not exist. This case is what gives the four exit-2 cases meaning: the
-  # same lab, the same stubs, a full three-site write that comes back clean.
+  # same lab, the same stubs, a full two-site write that comes back clean.
   if ! _set_model_lab "$sm_lab"; then
     bad "set-model-applies-and-reads-back" "could not build the fixture lab under $sm_lab"
   else
     sm_out="$(_set_model_run "$sm_lab" bin home 1 "" \
-                --router fixture/router-alpha --driver fixture/router-alpha \
+                --router fixture/router-alpha --driver fixture/driver-beta \
                 --codex-model fixture-luna --codex-effort high)"; sm_rc=$?
     local sm_pairs="" sm_pinned=""
     PIN_ROUTER=""; PIN_DRIVER=""
@@ -1736,36 +1823,55 @@ SMJSON
     fi
     sm_pairs="$(_set_model_checked_pairs "$sm_lab/repo")"
     if [ "$sm_rc" = 0 ] \
-       && [ "$sm_pinned" = "fixture/router-alpha/fixture/router-alpha/fixture-luna/high" ] \
-       && [ "$sm_pairs" = "fixture-luna high fixture-luna high" ] \
-       && _set_model_block_names_both "$sm_lab/repo/docs/state.md" router-alpha router-alpha; then
-      ok "set-model-applies-and-reads-back (three sites, one command)"
+       && [ "$sm_pinned" = "fixture/router-alpha/fixture/driver-beta/fixture-luna/high" ] \
+       && [ "$sm_pairs" = "fixture-luna high" ]; then
+      ok "set-model-applies-and-reads-back (two sites, one command)"
     else
       bad "set-model-applies-and-reads-back" \
-          "APPLY=1 must write all three sites and satisfy this group's own extractions; exit $sm_rc, pin file '$sm_pinned', prose pairs '$sm_pairs' (output: $(printf '%s' "$sm_out" | tr '\n' ' '))"
+          "APPLY=1 must write both sites and satisfy this group's own extractions; exit $sm_rc, pin file '$sm_pinned', prose pairs '$sm_pairs' (output: $(printf '%s' "$sm_out" | tr '\n' ' '))"
     fi
     # Restore the pin file the suite itself sources; load_model_pins above left
     # $PIN_* holding fixture values.
     load_model_pins || true
   fi
 
-  # --- a router that differs from the driver names BOTH stripped models -----
-  # They are identical today, so ONE string satisfies both greps in
-  # cli/model-pin-documented and a rewrite that emitted only the driver would
-  # look correct forever. The second half of this case is the mutation: the
-  # SAME conjunction, run against the block as it stood before the rewrite,
-  # must fail — otherwise the first half asserts nothing.
-  if _set_model_lab "$sm_lab"; then
-    sm_out="$(_set_model_run "$sm_lab" bin home 1 "" \
-                --router fixture/router-alpha --driver fixture/driver-beta)"; sm_rc=$?
-    if [ "$sm_rc" = 0 ] \
-       && _set_model_block_names_both "$sm_lab/repo/docs/state.md" router-alpha driver-beta \
-       && ! _set_model_block_names_both "$sm_lab/pristine/state" router-alpha driver-beta; then
-      ok "set-model-split-pin-mutation-is-caught"
-    else
-      bad "set-model-split-pin-mutation-is-caught" \
-          "a router differing from the driver must leave docs/state.md naming both stripped ids, and the pre-swap block must fail the same test; exit $sm_rc, block now: $(sed -n '/^profiles: forge-orchestrator/,/codex pinned/p' "$sm_lab/repo/docs/state.md" | tr '\n' ' ')"
-    fi
+  # The split-pin doc-sync check was deleted: documentation no longer copies
+  # router/driver values. The positive control above still uses distinct roles.
+
+  _set_model_ignores_state() { # $1=script under test
+    local lab="$TMPROOT/set-model-no-state" out rc
+    _set_model_lab "$lab" || return 1
+    rm "$lab/repo/scripts/set-model.sh"
+    cp "$1" "$lab/repo/scripts/set-model.sh" || return 1
+    chmod +x "$lab/repo/scripts/set-model.sh"
+    # Missing docs must not prevent an apply.
+    out="$(_set_model_run "$lab" bin home 1 "" --driver fixture/driver-beta)"; rc=$?
+    [ "$rc" = 0 ] && [ ! -e "$lab/repo/docs/state.md" ] || return 1
+    # Arbitrary prose, including retired machine anchors, stays byte-identical.
+    printf 'codex pinned historical low\nprofiles: forge-orchestrator\nfree prose\n' > "$lab/repo/docs/state.md"
+    cp "$lab/repo/docs/state.md" "$lab/pristine/state"
+    out="$(_set_model_run "$lab" bin home 1 "" --router fixture/router-alpha)"; rc=$?
+    [ "$rc" = 0 ] && cmp -s "$lab/repo/docs/state.md" "$lab/pristine/state"
+  }
+  if _set_model_ignores_state scripts/set-model.sh; then
+    ok "set-model-ignores-state-doc"
+  else
+    bad "set-model-ignores-state-doc" "missing or reshaped documentation must not affect a model swap"
+  fi
+  local sm_state_mut="$TMPROOT/set-model-state-mutant.sh"
+  local sm_state_mut_ok=1
+  if ! mutate_exact_line scripts/set-model.sh "$sm_state_mut" \
+       'PIN_FILE="$ROOT/scripts/model-pins.sh"' \
+       '[ -r "$ROOT/docs/state.md" ] || refuse "missing state doc"; PIN_FILE="$ROOT/scripts/model-pins.sh"' \
+     || _set_model_ignores_state "$sm_state_mut"; then sm_state_mut_ok=0; fi
+  if ! mutate_exact_line scripts/set-model.sh "$sm_state_mut" \
+       'PIN_FILE="$ROOT/scripts/model-pins.sh"' \
+       'echo mutated >> "$ROOT/docs/state.md"; PIN_FILE="$ROOT/scripts/model-pins.sh"' \
+     || _set_model_ignores_state "$sm_state_mut"; then sm_state_mut_ok=0; fi
+  if [ "$sm_state_mut_ok" = 1 ]; then
+    ok "set-model-state-dependency-mutation-is-caught (reading or writing state.md fails the independence check)"
+  else
+    bad "set-model-state-dependency-mutation-is-caught" "the anchor must exist and both state.md read/write mutants must fail the same independence check"
   fi
 
   # --- an id no catalogue carries is refused, and nothing is written --------
@@ -1849,113 +1955,77 @@ SMJSON
     fi
   fi
 
-  # --- a readback that disagrees restores and fails -------------------------
-  # The mutation is the one this repository keeps paying for: a SECOND line in
-  # docs/state.md carrying the phrase `codex pinned`. cli/codex-pin-documented
-  # takes `head -1`, so the extraction then reads a line nobody rewrote — the
-  # swap is half-applied and every string still agrees with itself. The write
-  # succeeds; the readback is what must catch it, and the files must come back.
-  if _set_model_lab "$sm_lab"; then
-    # Inserted at line 1, so it precedes the real pin whatever the file's length (it was NR==400 while state.md was 767 lines;
-    # on the one-page state.md that inserted nothing and the mutation was a no-op).
-    awk 'NR==1 { print "Historically the lane ran with codex pinned gpt-old low." } { print }' \
-      "$sm_lab/repo/docs/state.md" > "$sm_lab/state.mutated" \
-      && mv "$sm_lab/state.mutated" "$sm_lab/repo/docs/state.md"
-    _set_model_freeze "$sm_lab"
+  # Mutate the script to omit its lane rewrite. The readback must detect the
+  # stale skill, restore both files, and fail after the attempted write.
+  local sm_readback_mut="$TMPROOT/set-model-readback-mutant.sh"
+  if ! mutate_exact_line scripts/set-model.sh "$sm_readback_mut" \
+       'rewrite "$LANE_FILE" \' ': "$LANE_FILE" \'; then
+    bad "set-model-readback-mutation-is-caught" "lane rewrite anchor moved; mutation did not run"
+  elif ! _set_model_lab "$sm_lab"; then
+    bad "set-model-readback-mutation-is-caught" "could not build fixture lab"
+  else
+    rm "$sm_lab/repo/scripts/set-model.sh"
+    cp "$sm_readback_mut" "$sm_lab/repo/scripts/set-model.sh"
+    chmod +x "$sm_lab/repo/scripts/set-model.sh"
     sm_out="$(_set_model_run "$sm_lab" bin home 1 "" \
                 --codex-model fixture-luna --codex-effort high)"; sm_rc=$?
     if [ "$sm_rc" = 1 ] && _set_model_unchanged "$sm_lab" \
-       && printf '%s' "$sm_out" | grep -Fq "readback: cli/codex-pin-documented's extraction reads 'gpt-old low" \
+       && printf '%s' "$sm_out" | grep -Fq "readback: verify.sh's forge-lane §4 sed RANGE reads" \
        && printf '%s' "$sm_out" | grep -Fq "RESTORED from backup"; then
       ok "set-model-readback-mutation-is-caught"
     else
       bad "set-model-readback-mutation-is-caught" \
-          "a readback that disagrees must restore all three files and exit non-zero; exit $sm_rc, files $(_set_model_unchanged "$sm_lab" && echo restored || echo LEFT-MUTATED) (output: $(printf '%s' "$sm_out" | tr '\n' ' '))"
+          "an omitted lane rewrite must restore both files and exit 1; exit $sm_rc (output: $(printf '%s' "$sm_out" | tr '\n' ' '))"
     fi
   fi
 
-  # --- a restore that cannot complete says so, and names what is wrong ------
-  # A reviewer demonstrated a case where one of the three cp's visibly failed
-  # and the unconditional "RESTORED from backup" claim printed anyway, leaving
-  # scripts/model-pins.sh on the NEW value while the two prose sites still
-  # held the OLD one. Here: two backup sources readable, one (state) is not,
-  # so two of the three cp's succeed and one cannot. The claim must name the
-  # file that could not be put back and say the tree is half-applied, not
-  # assert a clean restore it never verified.
+  # A missing lane backup must leave that file NEW, restore the pins, and
+  # report HALF-APPLIED with the failed filename. Never claim a clean restore.
   local sm_restore_lab="$TMPROOT/set-model-restore" sm_restore_out sm_restore_rc
-  if _set_model_restore_lab "$sm_restore_lab"; then
-    sm_restore_out="$(_set_model_restore_render scripts/set-model.sh \
-      "$sm_restore_lab/backup" "$sm_restore_lab/tree/pins.sh" "$sm_restore_lab/tree/state.md" "$sm_restore_lab/tree/SKILL.md" \
+  _set_model_restore_honest() { # $1=script under test
+    _set_model_restore_lab "$sm_restore_lab" || return 1
+    sm_restore_out="$(_set_model_restore_render "$1" \
+      "$sm_restore_lab/backup" "$sm_restore_lab/tree/pins.sh" "$sm_restore_lab/tree/SKILL.md" \
       "readback disagreed")"; sm_restore_rc=$?
-    if [ "$sm_restore_rc" = 1 ] \
-       && ! printf '%s' "$sm_restore_out" | grep -Fq 'the three files were RESTORED from backup; the tree is as it was.' \
-       && printf '%s' "$sm_restore_out" | grep -Fq "$sm_restore_lab/tree/state.md" \
-       && printf '%s' "$sm_restore_out" | grep -Fq 'HALF-APPLIED' \
-       && [ "$(cat "$sm_restore_lab/tree/pins.sh")" = OLD_PINS ] \
-       && [ "$(cat "$sm_restore_lab/tree/state.md")" = NEW_STATE ] \
-       && [ "$(cat "$sm_restore_lab/tree/SKILL.md")" = OLD_LANE ]; then
-      ok "set-model-restore-failure-is-reported-honestly (state's backup unreadable; pins/lane restore, state is named and left NEW)"
-    else
-      bad "set-model-restore-failure-is-reported-honestly" \
-          "a cp that cannot restore its file must be NAMED, not papered over by the unconditional claim; exit $sm_restore_rc, pins=$(cat "$sm_restore_lab/tree/pins.sh" 2>/dev/null) state=$(cat "$sm_restore_lab/tree/state.md" 2>/dev/null) lane=$(cat "$sm_restore_lab/tree/SKILL.md" 2>/dev/null) (output: $(printf '%s' "$sm_restore_out" | tr '\n' ' '))"
-    fi
-    chmod 644 "$sm_restore_lab/backup/state" 2>/dev/null || true
+    [ "$sm_restore_rc" = 1 ] \
+      && ! printf '%s' "$sm_restore_out" | grep -Fq 'the two files were RESTORED from backup; the tree is as it was.' \
+      && printf '%s' "$sm_restore_out" | grep -Fq "$sm_restore_lab/tree/SKILL.md" \
+      && printf '%s' "$sm_restore_out" | grep -Fq 'HALF-APPLIED' \
+      && [ "$(cat "$sm_restore_lab/tree/pins.sh")" = OLD_PINS ] \
+      && [ "$(cat "$sm_restore_lab/tree/SKILL.md")" = NEW_LANE ]
+  }
+  if _set_model_restore_honest scripts/set-model.sh; then
+    ok "set-model-restore-failure-is-reported-honestly (lane backup absent; pins restored, lane named and left NEW)"
   else
-    bad "set-model-restore-failure-is-reported-honestly" "could not build the restore fixture lab under $sm_restore_lab"
+    bad "set-model-restore-failure-is-reported-honestly" "a failed restore must be named without claiming success: $sm_restore_out"
   fi
-
-  # MUTATION: force the clean-restore branch unconditionally, regardless of
-  # $failed — reproducing the exact defect a reviewer demonstrated, where a cp
-  # visibly failed one line above the claim and the claim printed anyway.
-  # Driven through the SAME helper and the SAME fixture as the case above.
   local sm_restore_mutant="$TMPROOT/set-model-restore-mutant.sh"
-  sed 's/if \[ -z "\$failed" \]; then/if true; then/' scripts/set-model.sh > "$sm_restore_mutant"
-  if cmp -s scripts/set-model.sh "$sm_restore_mutant"; then
-    bad "set-model-restore-honesty-mutation-is-caught" \
-        "the mutation changed nothing in scripts/set-model.sh — the \$failed guard it edits was renamed, so this case is proving nothing (F65)"
-  elif ! _set_model_restore_lab "$sm_restore_lab"; then
-    bad "set-model-restore-honesty-mutation-is-caught" "could not rebuild the restore fixture lab under $sm_restore_lab"
+  if mutate_exact_line scripts/set-model.sh "$sm_restore_mutant" \
+       '  if [ -z "$failed" ]; then' '  if true; then' \
+     && ! _set_model_restore_honest "$sm_restore_mutant"; then
+    ok "set-model-restore-honesty-mutation-is-caught"
   else
-    sm_restore_out="$(_set_model_restore_render "$sm_restore_mutant" \
-      "$sm_restore_lab/backup" "$sm_restore_lab/tree/pins.sh" "$sm_restore_lab/tree/state.md" "$sm_restore_lab/tree/SKILL.md" \
-      "readback disagreed")"; sm_restore_rc=$?
-    if [ "$sm_restore_rc" = 1 ] \
-       && printf '%s' "$sm_restore_out" | grep -Fq 'the three files were RESTORED from backup; the tree is as it was.' \
-       && [ "$(cat "$sm_restore_lab/tree/state.md")" = NEW_STATE ]; then
-      ok "set-model-restore-honesty-mutation-is-caught (an unconditional claim over a half-applied tree reddens)"
-    else
-      bad "set-model-restore-honesty-mutation-is-caught" \
-          "an unconditional clean-restore branch must be caught claiming success while \$STATE_FILE is still NEW_STATE (never restored); exit $sm_restore_rc (output: $(printf '%s' "$sm_restore_out" | tr '\n' ' '))"
-    fi
-    chmod 644 "$sm_restore_lab/backup/state" 2>/dev/null || true
+    bad "set-model-restore-honesty-mutation-is-caught" "the anchor must exist and an unconditional clean-restore claim must fail the same honesty check"
   fi
 
-  # --- the readback uses THIS suite's extractions, not a paraphrase ---------
-  # set-model.sh deliberately duplicates three sed programs from this file. A
-  # duplicate that drifts is worse than no readback at all: it would confirm a
-  # value no check reads. Assert both files still carry the same literals, and
-  # treat an anchor missing from verify.sh as blindness rather than a pass.
-  local sm_anchor sm_anchors_ok=1 sm_missing=""
-  while IFS= read -r sm_anchor; do
-    [ -n "$sm_anchor" ] || continue
-    # TWO matches in verify.sh, not one. The heredoc below lives in verify.sh,
-    # so a plain `grep -Fq` here matches ITSELF and passes however the real
-    # extraction is reworded — the guard against F65 wearing F65's own defect.
-    # One match means load_checked_in_codex_pins (or the env-block sed) no
-    # longer uses this anchor and only this check's copy remains.
-    [ "$(grep -Fc "$sm_anchor" scripts/verify.sh)" -ge 2 ] \
-      || { sm_anchors_ok=0; sm_missing="$sm_missing [only this check's own copy survives in verify.sh: $sm_anchor]"; }
-    grep -Fq "$sm_anchor" scripts/set-model.sh || { sm_anchors_ok=0; sm_missing="$sm_missing [absent from set-model.sh: $sm_anchor]"; }
-  done <<'SMANCHORS'
-/^profiles: forge-orchestrator/,/codex pinned/p
-s/.*codex pinned \([^[:space:]]*\)[[:space:]]\([^[:space:]]*\).*/\1 \2/p
-/^- Model: the pin lives in `scripts\/model-pins.sh`/,/completion metadata\./p
-SMANCHORS
-  if [ "$sm_anchors_ok" = 1 ]; then
+  # The surviving lane prose extraction must match the suite's reader.
+  _set_model_readback_mirrors() { # $1=script
+    local anchor='/^- Model: the pin lives in `scripts\/model-pins.sh`/,/completion metadata\./p'
+    [ "$(grep -Fc "$anchor" scripts/verify.sh)" -ge 2 ] \
+      && grep -Fq "$anchor" "$1"
+  }
+  if _set_model_readback_mirrors scripts/set-model.sh; then
     ok "set-model-readback-mirrors-the-suite"
   else
-    bad "set-model-readback-mirrors-the-suite" \
-        "set-model.sh's readback must run the same extractions this file does —$sm_missing"
+    bad "set-model-readback-mirrors-the-suite" "the lane readback extraction must exist in both script and suite"
+  fi
+  local sm_mirror_mut="$TMPROOT/set-model-mirror-mutant.sh"
+  sed 's@completion metadata\\\.@renamed metadata\\.@g' scripts/set-model.sh > "$sm_mirror_mut"
+  if ! cmp -s scripts/set-model.sh "$sm_mirror_mut" \
+     && ! _set_model_readback_mirrors "$sm_mirror_mut"; then
+    ok "set-model-readback-mirrors-mutation-is-caught"
+  else
+    bad "set-model-readback-mirrors-mutation-is-caught" "a changed lane extraction must fail the same mirror check; unchanged mutant is not a pass"
   fi
 
   # --- help is anchored to content, not to a line interval ------------------
@@ -2046,7 +2116,7 @@ run_config_group() {
   # and reads both argvs. That also moves the assertion out of this group,
   # which returns early without hermes and is absent from CI, into an offline
   # one that runs on every pull request — the same argument
-  # cli/model-pin-documented makes for the driver pin.
+  # cli/model-pin-is-sourced makes for the driver pin.
 
   if ! command -v hermes >/dev/null 2>&1; then
     skip "per-profile" "hermes not on PATH"; return
@@ -2093,7 +2163,7 @@ run_config_group() {
     bad "preflight-agrees-about-real-profiles" \
         "preflight must filter assignees by on_disk (F43) and read the tier-2 sentinel out of route_tier2() in prejudge-review.sh, not out of the SOUL (F65)"
   fi
-  # The live half of the driver pin; the offline half is cli/model-pin-documented,
+  # The live half of the driver pin; the offline half is cli/model-pin-is-sourced,
   # which lives in the cli group deliberately — this group skips wholesale
   # without hermes, so an offline assertion placed here would never run in CI.
   # Both halves read the same sourced file (ADR-0018); neither parses it.
@@ -3139,26 +3209,30 @@ cli/skill-bare-rubric-path-is-named an un-anchored citation reports its file, li
 cli/soul-body-budget              every profile SOUL <= 60 lines (identity, not protocol)
 cli/no-programs-in-souls          no fenced block in a SOUL exceeds 6 lines
 cli/permissions-are-read-only     no allowlist wildcard admits a paid or mutating command
-cli/model-pin-documented          the sourced pin file, profiles-bootstrap.sh and state.md agree (F22/F36, ADR-0018)
-cli/model-pin-documented-mutation-is-caught  a bootstrap that stops composing the pin vars, or hardcodes one, is refused (ADR-0018 D18.2)
+cli/model-pin-is-sourced          profiles-bootstrap.sh composes defaults from the sourced model-pins.sh (ADR-0018)
+cli/model-pin-is-sourced-mutation-is-caught  a bootstrap that stops composing the pin vars, or hardcodes one, is refused (ADR-0018 D18.2)
 cli/model-pin-file-is-data-not-code  every pin line is a plain quoted assignment, so sourcing it executes nothing
 cli/model-pin-file-data-not-code-mutation-is-caught  a command-substitution pin line, and a truncated file, are both reported
 cli/model-pin-file-unreadable-mutation-is-caught  a pin file that cannot be read is bad, never skip (F65)
 cli/bootstrap-readback-compares-stdout-only  the real bootstrap verifies a correct write under a 0.21.5 that warns on stderr, and still FATALs on a wrong value (P6)
 cli/bootstrap-readback-mutation-is-caught  re-merging stderr into the compared value FATALs on a correct write again
 cli/codex-pin-mutation-is-caught   a pin file disagreeing with the prose names both values
-cli/codex-pin-documented          the pin file, forge-lane §4 and state.md agree without reading live config (F36)
-cli/set-model-applies-and-reads-back  APPLY=1 writes all three sites and satisfies this group's own extractions
-cli/set-model-split-pin-mutation-is-caught  a router differing from the driver leaves state.md naming BOTH stripped models
+cli/codex-pin-documented          the pin file and forge-lane §4 agree without reading live config (F36)
+cli/preflight-recorded-environment  preflight compares recorded tool data to stubbed binaries; drift and blind reads warn without passing
+cli/preflight-recorded-environment-mutation-is-caught  a prose parser, ignored drift, swallowed blindness or silent missing data fails the same check
+cli/set-model-applies-and-reads-back  APPLY=1 writes both sites with distinct router/driver values and satisfies this group's own extractions
+cli/set-model-ignores-state-doc    a missing or reshaped state.md cannot affect a swap and stays untouched
+cli/set-model-state-dependency-mutation-is-caught  reintroducing state.md reads or writes fails the independence check
 cli/set-model-unresolvable-id-mutation-is-caught  an id no catalogue carries is exit 2 with nothing written (2026-08-07)
 cli/set-model-effort-mutation-is-caught  an effort the slug does not support is refused; the slug that does support it is not
 cli/set-model-validation-unavailable-mutation-is-caught  no live catalogue and no cache refuses rather than guessing
 cli/set-model-unverified-override-is-traced  FORGE_SET_MODEL_UNVERIFIED=1 writes, and prints itself into the commit message
 cli/set-model-apply-value-mutation-is-caught  APPLY=frobnicate is refused, not reinterpreted, and a bare run is a dry run
-cli/set-model-readback-mutation-is-caught  a second `codex pinned` line half-applies the swap; the readback restores all three files
-cli/set-model-restore-failure-is-reported-honestly  one backup source unreadable: the other two restore, the third is NAMED, not papered over
+cli/set-model-readback-mutation-is-caught  omitting the lane rewrite fails readback and restores both files
+cli/set-model-restore-failure-is-reported-honestly  lane backup absent: pins restore and the lane is NAMED, not papered over
 cli/set-model-restore-honesty-mutation-is-caught  a clean-restore claim forced unconditionally is caught over a tree still holding the NEW value
 cli/set-model-readback-mirrors-the-suite  set-model.sh reads back through the same sed programs this file uses
+cli/set-model-readback-mirrors-mutation-is-caught  a changed lane extraction fails the mirror check
 cli/set-model-help-is-anchored-to-the-header  --help survives a paragraph appended to the header block
 cli/set-model-is-executable       it is run, not sourced: +x (bash -n list membership is manifest/makefile-syntax-list-is-complete's job now)
 cli/lane-skill-management-policy  retained skills toolset is write-approval-gated (ADR-0013)
@@ -22238,7 +22312,7 @@ QSTUBM
   # longer authoritative, so agreement with it is no longer a property worth
   # holding. The assertion also moves out of config/, which returns early
   # without hermes and is absent from CI, into a group that is offline and runs
-  # on every pull request — the same argument cli/model-pin-documented makes
+  # on every pull request — the same argument cli/model-pin-is-sourced makes
   # for the driver pin.
   #
   # It RUNS the runner rather than grepping its source, because the property is
