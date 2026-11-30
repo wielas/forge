@@ -530,7 +530,6 @@ if [ "$READONLY" = 0 ]; then
     _judge_claude_ok=--claude-ok
   fi
   _judge_resume="$(python3 "$HERE/judge-resume.py" \
-    --boards "${HERMES_KANBAN_HOME:-$HERMES_HOME/kanban}/boards" \
     --state "$(forge_state_root)/judge-resumes" --now "$NOW" --claude-at "${TK_AT:-0}" ${_judge_claude_ok:+"$_judge_claude_ok"})"
   while IFS= read -r _judge_line; do
     case "$_judge_line" in

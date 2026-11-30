@@ -3878,7 +3878,7 @@ watchdog/install-prints-the-runtime-plist-and-touches-nothing  watchdog-install.
 watchdog/watchdog-scripts-are-executable-and-share-the-state-root  both scripts are 100755 in git and forge_watchdog_root is <state root>/watchdog
 watchdog/token-alive-is-ok-and-throttled  a stub claude answering is_error false is an OK line, asked the verifier's question once per FORGE_WATCHDOG_TOKEN_EVERY with the root .env's token in its environment; the cached verdict and its age between probes; FORGE_WATCHDOG_TOKEN=0 skips; --no-alert asks and writes nothing; the binary named is the one that runs
 watchdog/token-dead-fails-and-alerts-once  is_error true is a FAIL with the reason and the remedy, exit 1 and one alert; asked again at FORGE_WATCHDOG_TOKEN_RETRY and not before; a renewed token gives OK and one recovery message
-watchdog/judge-recovery-<scenario>  scheduled recovery, reset margin, cooldown, cap, current reason and readonly behavior; each rule mutant is caught
+watchdog/judge-recovery-<scenario>  scheduled recovery, CLI resolution without lost attempts, default and overridden boards, reset margin, cooldown, cap, current reason and readonly behavior; each rule mutant is caught
 watchdog/judge-refused-token-words  a Claude 403 says the verifier falls back only to Codex; a wording mutant is caught
 watchdog/judge-availability-classification  auth, missing CLI and missing login qualify; content and HTTP 500 do not; auth mutation is caught
 watchdog/judge-stated-reset-is-recorded  Codex stated resets use the shared parser and survive into the hold; a parser mutant is caught
@@ -23945,6 +23945,7 @@ run_watchdog_group() {
   group watchdog
   command -v jq >/dev/null 2>&1 || { skip "healthy-pings-the-heartbeat-and-stays-quiet" "jq not on PATH"; return; }
   local wds="${WD_SCRIPTS:-$REPO_ROOT/scripts}" wdp="${WD_PREFLIGHT:-$REPO_ROOT/scripts/preflight.sh}" root="$TMPROOT/watchdog"
+  local wj_source="${HERMES_AGENT_DIR:-$HOME/.hermes/hermes-agent}"
   local TOK="7000001:TEST-token_ABCdef" HB="https://hc.example.test/ping/00000000-test-heartbeat-secret"
   local W NOW wdout wdrc WD_X="" WD_BASHFLAGS="" WD_BARE=0 WD_TOKEN=0
   mkdir -p "$root"
@@ -24011,13 +24012,13 @@ WD_CURL
     [ "$WD_BARE" = 1 ] && pathv=/usr/bin:/bin
     if [ "$WD_BARE" = 1 ]; then
       wdout="$(env -i PATH="$pathv" HOME="$W/home" HERMES_HOME="$W/hermes" FORGE_STATE_ROOT="$W/state" FORGE_WATCHDOG_NOW="$NOW" \
-        FORGE_WATCHDOG_LAUNCHCTL="$W/bin/launchctl" FORGE_WATCHDOG_CURL="$W/bin/curl" FORGE_WATCHDOG_TOKEN="$WD_TOKEN" WD_STUB_DIR="$W/stub" $WD_X \
+        HERMES_AGENT_DIR="$wj_source" FORGE_WATCHDOG_LAUNCHCTL="$W/bin/launchctl" FORGE_WATCHDOG_CURL="$W/bin/curl" FORGE_WATCHDOG_TOKEN="$WD_TOKEN" WD_STUB_DIR="$W/stub" $WD_X \
         /bin/bash $WD_BASHFLAGS "$wds/watchdog.sh" "$@" 2>>"$W/stderr")"; wdrc=$?
     else
       wdout="$(env -u FORGE_WATCHDOG_TICK_MAX_MIN -u FORGE_WATCHDOG_REMIND_HOURS -u FORGE_WATCHDOG_ROOT -u HERMES_KANBAN_BOARD \
         -u FORGE_WATCHDOG_TOKEN_EVERY -u FORGE_WATCHDOG_TOKEN_RETRY -u FORGE_WATCHDOG_TOKEN_TIMEOUT -u FORGE_WATCHDOG_CLAUDE -u CLAUDE_CODE_OAUTH_TOKEN \
         HOME="$W/home" HERMES_HOME="$W/hermes" FORGE_STATE_ROOT="$W/state" FORGE_WATCHDOG_NOW="$NOW" \
-        FORGE_WATCHDOG_LAUNCHCTL="$W/bin/launchctl" FORGE_WATCHDOG_CURL="$W/bin/curl" FORGE_WATCHDOG_TOKEN="$WD_TOKEN" WD_STUB_DIR="$W/stub" $WD_X \
+        HERMES_AGENT_DIR="$wj_source" FORGE_WATCHDOG_LAUNCHCTL="$W/bin/launchctl" FORGE_WATCHDOG_CURL="$W/bin/curl" FORGE_WATCHDOG_TOKEN="$WD_TOKEN" WD_STUB_DIR="$W/stub" $WD_X \
         /bin/bash $WD_BASHFLAGS "$wds/watchdog.sh" "$@" 2>>"$W/stderr")"; wdrc=$?
     fi
     printf '%s\n' "$wdout" >> "$W/stdout.txt"
@@ -24385,12 +24386,13 @@ WD_CFGS
   _wd_judge_world() {
     _wd_token_world "$1"
     mkdir -p "$W/hermes/kanban/boards/judges"
+    printf '{"slug":"judges","archived":false}\n' > "$W/hermes/kanban/boards/judges/board.json"
     sqlite3 "$W/hermes/kanban/boards/judges/kanban.db" < "$REPO_ROOT/scripts/fixtures/digest-board.sql" >/dev/null
     sqlite3 "$W/hermes/kanban/boards/judges/kanban.db" 'DELETE FROM tasks; DELETE FROM task_events;'
     cat > "$W/bin/hermes" <<'WD_UNBLOCK'
 #!/bin/sh
 printf '%s\n' "$*" >> "$WD_STUB_DIR/unblock.calls"
-[ "$1 $2 $3 $4 $5" = 'kanban --board judges unblock t_judge' ] || exit 2
+[ "$1 $2 $3 $4 $5" = "kanban --board ${WD_JUDGE_BOARD:-judges} unblock t_judge" ] || exit 2
 WD_UNBLOCK
     cat > "$W/bin/codex" <<'WD_CODEX_LOGIN'
 #!/bin/sh
@@ -24398,7 +24400,7 @@ WD_UNBLOCK
 [ "$(cat "$WD_STUB_DIR/codex.login" 2>/dev/null)" = ok ]
 WD_CODEX_LOGIN
     chmod +x "$W/bin/hermes" "$W/bin/codex"
-    WD_X="FORGE_WATCHDOG_TICK_MAX_MIN=2000 FORGE_WATCHDOG_TOKEN_RETRY=0 FORGE_WATCHDOG_TOKEN_EVERY=0 PATH=$W/bin:$PATH FORGE_CODEX_BIN=$W/bin/codex CODEX_HOME=$W/codex-home"
+    WD_X="FORGE_WATCHDOG_TICK_MAX_MIN=2000 FORGE_WATCHDOG_TOKEN_RETRY=0 FORGE_WATCHDOG_TOKEN_EVERY=0 PATH=$W/bin:$PATH FORGE_CODEX_BIN=$W/bin/codex CODEX_HOME=$W/codex-home HERMES_AGENT_DIR=$wj_source"
     echo refused > "$W/stub/claude.mode"
     _wd_judge_hold 'env: judge-unavailable — no judge engine available (codex: usage limit; claude: 403 auth refused) — resumes by itself when one returns'
   }
@@ -24413,6 +24415,51 @@ WD_CODEX_LOGIN
     _wd_judge_world "judges-$scenario"
     starting="$NOW"
     case "$scenario" in
+      local-bin)
+        mkdir -p "$W/home/.local/bin"
+        mv "$W/bin/hermes" "$W/home/.local/bin/hermes"
+        WD_X="$WD_X PATH=$W/bin:/usr/bin:/bin"
+        echo alive > "$W/stub/claude.mode"; _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d local-bin-hermes-not-found"
+        jq -e '."judges/t_judge".count == 1' "$W/state/judge-resumes/cards.json" >/dev/null 2>&1 || d="$d resume-not-recorded";;
+      missing-hermes)
+        python3 - "$wds/judge-resume.py" "$W/state/judge-resumes" "$NOW" "$W/hermes/kanban/boards/judges/kanban.db" > "$W/missing-hermes.log" 2>&1 <<'PY_MISSING_HERMES'
+import contextlib, importlib.util, io, json, sys
+from pathlib import Path
+from unittest.mock import patch
+spec = importlib.util.spec_from_file_location("resume", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+state, now, db = Path(sys.argv[2]), int(sys.argv[3]), Path(sys.argv[4])
+state.mkdir()
+before = {"judges/t_judge": {"count": 1, "last": now - 1800, "since": 0}}
+m.save(state / "cards.json", before)
+output = io.StringIO()
+with patch.object(m, "resolve_hermes", return_value=None), patch.object(m, "board_databases", return_value=[("judges", db)]):
+    with contextlib.redirect_stdout(output):
+        for tick in range(3):
+            try:
+                m.recover(state, now + tick * 1800, True, now + tick * 1800)
+            except TypeError:  # the mutant tries to launch None after reserving
+                pass
+assert json.loads((state / "cards.json").read_text()) == before, "missing CLI consumed recovery attempts"
+assert "cannot find hermes" in output.getvalue(), "missing CLI was not reported"
+PY_MISSING_HERMES
+        [ "$?" = 0 ] || d="$d missing-hermes-spent-attempts-or-was-silent"
+        [ "$(_wd_unblocks)" = 0 ] || d="$d missing-hermes-launched-a-command";;
+      default-board)
+        mv "$W/hermes/kanban/boards/judges/kanban.db" "$W/hermes/kanban.db"
+        WD_X="$WD_X WD_JUDGE_BOARD=default"
+        echo alive > "$W/stub/claude.mode"; _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d default-board-not-resumed"
+        grep -qxF 'kanban --board default unblock t_judge' "$W/stub/unblock.calls" 2>/dev/null || d="$d wrong-default-unblock-command"
+        jq -e '."default/t_judge".count == 1' "$W/state/judge-resumes/cards.json" >/dev/null 2>&1 || d="$d wrong-default-state-key";;
+      override-home)
+        mkdir -p "$W/alternate"
+        mv "$W/hermes/kanban" "$W/alternate/kanban"
+        WD_X="$WD_X HERMES_KANBAN_HOME=$W/alternate"
+        echo alive > "$W/stub/claude.mode"; _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d overridden-hermes-root-not-resumed";;
       resume)
         _wd_run
         [ "$(_wd_unblocks)" = 0 ] || d="$d resumed-with-no-engine"
@@ -24487,10 +24534,14 @@ PY_AUTH_NEW
     printf '%s' "$d"
   }
   local wj_case wj_mut wj_base wj_red wj_saved="$wds" wj_tree="$TMPROOT/watchdog-judge-mutants"
-  for wj_case in resume cooldown cap reset current readonly stale-token codex-login codex-auth; do
+  for wj_case in resume cooldown cap reset current readonly stale-token codex-login codex-auth local-bin missing-hermes default-board override-home; do
     wj_base="$(_wd_judge_case "$wj_case")"
     rm -rf "$wj_tree"; mkdir -p "$wj_tree"; cp -R "$wds/." "$wj_tree/"
     case "$wj_case" in
+      local-bin) wj_mut='s/return shutil.which("hermes") or .*/return shutil.which("hermes")/' ;;
+      missing-hermes) wj_mut='s/if hermes_binary is None:/if False:/' ;;
+      default-board) wj_mut='s/if not db.is_file():/if board == "default" or not db.is_file():/' ;;
+      override-home) wj_mut='s/sys.path.insert(0, sys.argv\[1\])/sys.path.insert(0, sys.argv[1]); __import__("os").environ.pop("HERMES_KANBAN_HOME", None)/' ;;
       resume) wj_mut='s/if not (claude_returned or codex_ok):/if False:/' ;;
       cooldown) wj_mut='s/now - record\["last"\] < 1800/now - record["last"] < 0/' ;;
       cap) wj_mut='s/record\["count"\] >= 3/record["count"] >= 300/' ;;

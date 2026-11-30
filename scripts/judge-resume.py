@@ -9,9 +9,46 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 
 PREFIX = "env: judge-unavailable"
+
+
+def resolve_hermes():
+    return shutil.which("hermes") or shutil.which(str(Path.home() / ".local/bin/hermes"))
+
+
+def board_databases():
+    # Reuse Hermes' metadata-only enumeration and path resolver. In particular,
+    # HERMES_KANBAN_HOME is a Hermes root, and default lives at root/kanban.db.
+    # No board is opened here; database reads below still use board-snapshot.sh.
+    scripts = Path(__file__).parent
+    # launchd may find macOS' Python 3.9 before Homebrew's Python. Hermes' PM
+    # selector needs a newer bootstrap; try the available PATH interpreters.
+    bootstraps = dict.fromkeys([sys.executable] + [str(Path(directory) / "python3")
+                                                for directory in os.get_exec_path()])
+    selection_error = None
+    for bootstrap in bootstraps:
+        if not shutil.which(bootstrap):
+            continue
+        try:
+            selected = subprocess.run([bootstrap, str(scripts / "hermes-python.py")],
+                                      capture_output=True, text=True, check=True, timeout=30)
+            break
+        except subprocess.CalledProcessError as error:
+            selection_error = error
+    else:
+        raise selection_error or RuntimeError("cannot resolve Hermes interpreter")
+    source = Path(os.environ.get("HERMES_AGENT_DIR", Path.home() / ".hermes/hermes-agent"))
+    inventory = subprocess.run([selected.stdout.strip(), "-c", """
+import json, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+from hermes_cli import kanban_db as kb
+print(json.dumps(kb.list_boards(include_archived=False)))
+""", str(source)], capture_output=True, text=True, check=True, timeout=30)
+    return [(entry["slug"], Path(entry["db_path"])) for entry in json.loads(inventory.stdout)]
 
 
 def save(path, data):
@@ -23,7 +60,7 @@ def save(path, data):
     tmp.replace(path)
 
 
-def recover(boards, state, now, claude_ok, claude_at):
+def recover(state, now, claude_ok, claude_at):
     state.mkdir(parents=True, exist_ok=True)
     lock = (state / "lock").open("a")
     try:
@@ -49,8 +86,9 @@ def recover(boards, state, now, claude_ok, claude_at):
             print("operator judge recovery state unreadable; repair judge-resumes/cards.json")
             return
         codex_login = None
-        for db in sorted(boards.glob("*/kanban.db")):
-            board = db.parent.name
+        for board, db in board_databases():
+            if not db.is_file():
+                continue
             if board.startswith("_") or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", board):
                 continue
             with tempfile.TemporaryDirectory(prefix="forge-judge-resume-") as scratch:
@@ -116,12 +154,16 @@ def recover(boards, state, now, claude_ok, claude_at):
                         continue
                     if record["last"] and now - record["last"] < 1800:
                         continue
+                    hermes_binary = resolve_hermes()
+                    if hermes_binary is None:
+                        print(f"warn {board}/{card}: judge recovery cannot find hermes on PATH or in ~/.local/bin; no attempts consumed")
+                        continue
                     # Reserve durably BEFORE the CLI: a crash or ambiguous CLI failure
                     # must not send another unblock on the next ten-minute tick.
                     record = {"count": record["count"] + 1, "last": now, "since": eid}
                     records[key] = record
                     save(path, records)
-                    result = subprocess.run(["hermes", "kanban", "--board", board, "unblock", card],
+                    result = subprocess.run([hermes_binary, "kanban", "--board", board, "unblock", card],
                                             capture_output=True, text=True, timeout=30)
                     if result.returncode:
                         print(f"warn {board}/{card}: judge unblock failed; attempt recorded")
@@ -134,13 +176,12 @@ def recover(boards, state, now, claude_ok, claude_at):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--boards", type=Path, required=True)
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--now", type=int, required=True)
     parser.add_argument("--claude-ok", action="store_true")
     parser.add_argument("--claude-at", type=int, default=0)
     args = parser.parse_args()
     try:
-        recover(args.boards, args.state, args.now, args.claude_ok, args.claude_at)
+        recover(args.state, args.now, args.claude_ok, args.claude_at)
     except (OSError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as error:
         print(f"warn judge recovery could not run: {type(error).__name__}")
