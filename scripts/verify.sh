@@ -88,8 +88,8 @@
 #                                                                      (GW3, decision 13, S8d)
 #   gate/       repository merge protection and required-check diagnostics,
 #               driven through recorded API response shapes                    (F79)
-#   docs/       the reconciled launch ledger and operator contract: dispositions,
-#               bounded cleanup, preserved history, and one next command
+#   docs/       the operator contract: bounded cleanup, one next command, and
+#               relative markdown links in the live docs that resolve
 #   digest/     the daily digest and the one decision-first format (GW1, GW2):
 #               the message a fixture board produces, exactly; silence when
 #               nothing happened; an unreadable board named, never quiet; a

@@ -2038,7 +2038,7 @@ only by the merge-watcher's completed run. So only each card's final
 D-1 drill, leaves no row. A bounce rate of 0.00 for a run that had a bounce is the
 failure the *Numbers come from scripts* principle names. `docs/run-a.md` keeps the printed block unaltered and
 states the reading. Not fixed. Unscheduled: the choice of fix is open, and the
-slice that takes it up makes it. Triage at S8c's opening.
+slice that takes it up makes it. Triage at S8c's opening. *Closed by #130 (2026-11-21): `make metrics` counts `changes_requested` events on chunk cards (`applied_bounces` in `scripts/metrics.sh`), open cards and repeat bounces included.*
 
 **P41 (S8 review, #102). Three parked minors in `checkpoint.sh` and its
 checks.** Parked by #102's review, for S8c or S8e:
@@ -2078,21 +2078,6 @@ LLM proposes and never writes the board. The envelope pattern stays only for a w
 transition. The wiring lands in S8d, before S9 puts the overseer on the live path.
 
 **P45 (found 2026-11-13). The kernel's auto-decomposer dispatched work outside Forge on 2026-11-10.** `kanban.auto_decompose` is `true` in the host's root config and defaults to true when absent. At 07:44 local on 2026-11-10 a host config change gave the decomposer a working model; within a minute it turned seven parked `triage` cards on two older product boards into 19 cards (`created_by: auto-decomposer`), and the dispatcher claimed 17 runs on them over the next two hours. Most lane cards failed safe on `git fetch origin` in a scratch workspace; two "decision" cards were completed by a model, and one worker ran into a Claude quota limit. No handoff recorded it. Read from `cp` copies of the two boards on 2026-11-13. *Closed in source by S8i (preflight FAILs unless the setting is false; the watchdog checks it every 10 minutes). The operator turns the setting off, and decides what to do with the 19 cards: archiving a parent releases its children, so the whole set goes together or the boards are archived.*
-
-## Open questions
-
-1. ~~Merge method: squash with branch deletion, and `worktree-sweep` after each
-   merge?~~ **Settled in FL1: yes to all three** — ADR-0019 D19.6, which also
-   records why each part is load-bearing (the revert path depends on the
-   squash).
-2. Do Codex and Hermes's OpenAI OAuth draw on the same quota? Run B measures.
-3. Roadmap authorship: revisit after run B whether the overseer drafts it and
-   the operator approves through the gateway.
-4. A second project template (web / TypeScript, with a JS mutation tool) —
-   after run C, if the next creative project needs one.
-
-`~/dev/forge-tutorials` rung 4 (prejudge + judge) is not written yet and would
-teach the flow this epic retires; hold it until run B.
 
 ---
 

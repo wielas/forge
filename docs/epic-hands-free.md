@@ -137,6 +137,9 @@ records the versions it ran on, and a version that moves mid-run is recorded
 beside its results rather than stopping it. Hermes still holds still: its
 update path destroys the carried patch (WL7).*
 
+**Closing a parking-lot entry.** When an entry closes, move it verbatim, with its closing note, to
+`docs/archive/epic-hands-free-history.md`; the parking lot holds open entries only.
+
 **Starting a session.** Open a fresh Claude Code session in `~/dev/forge` and
 say: *"Run epic session S<n> per docs/epic-hands-free.md, § How we run this
 epic."*
@@ -398,3 +401,18 @@ building CHUNK-5, after which the row was updated, and the checker reports `FAIL
 kind of evidence (a merged chunk named in the row) or the row's verdict vocabulary gains one. The same run shows
 `roadmap-check` WARN `spec-budget` for CHUNK-5's contract (6,020 bytes against 6,000), on a chunk that is done. Neither
 blocks a running board (`forge start` warns); both would stop a new one. Not triaged.
+
+## Open questions
+
+1. ~~Merge method: squash with branch deletion, and `worktree-sweep` after each
+   merge?~~ **Settled in FL1: yes to all three** — ADR-0019 D19.6, which also
+   records why each part is load-bearing (the revert path depends on the
+   squash).
+2. Do Codex and Hermes's OpenAI OAuth draw on the same quota? Run B measures.
+3. Roadmap authorship: revisit after run B whether the overseer drafts it and
+   the operator approves through the gateway.
+4. A second project template (web / TypeScript, with a JS mutation tool) —
+   after run C, if the next creative project needs one.
+
+`~/dev/forge-tutorials` rung 4 (prejudge + judge) is not written yet and would
+teach the flow this epic retires; hold it until run B.
