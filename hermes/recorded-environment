@@ -1,0 +1,10 @@
+# Recorded host tool versions (last recorded 2026-11-14).
+# One binary name and version per line; preflight warns on drift or blind reads.
+# lefthook is installed per project, so preflight excludes it from host comparison.
+hermes 0.21.5
+codex 0.164.0
+claude 2.1.318
+gh 2.103.2
+lefthook 2.1.10
+uv 0.13.5
+copier 9.17.0

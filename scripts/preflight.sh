@@ -1087,13 +1087,9 @@ if [ -n "$FORGE_DIR" ]; then
     && pass "make validate green" || fail "make validate failed — run it to see why"
 
   # ---- the recorded environment IS the cause set --------------------------
-  # docs/state.md's environment line is what a later run reads to decide
-  # whether a tool upgrade belongs in the suspect set for a failure (F22).
-  # Nothing asserted it until 2026-09-01, and by then it was two versions stale
-  # on two of four tools. The reason is exact: verify.sh's env-block scrape
-  # anchors on the `profiles: forge-orchestrator` line BELOW it
-  # (cli/model-pin-documented), so the model pins were executable while the
-  # tool versions directly above them were prose. This is that repair.
+  # hermes/recorded-environment records the tool versions a later run uses
+  # to decide whether an upgrade belongs in the suspect set for a failure (F22).
+  # Keep machine-readable data separate from documentation prose.
   #
   # It lives in preflight rather than verify because only the host that owns
   # the tools can answer it: a CI runner has different ones and the same check
@@ -1106,24 +1102,21 @@ if [ -n "$FORGE_DIR" ]; then
   # does is stale; that line is kanban.max_in_progress.
   #
   # Drift WARNs rather than FAILs — a stale record does not stop a run, it only
-  # makes the next failure harder to attribute. A line that cannot be parsed
-  # ALSO warns, because a control that could not run has not passed (F65/F66).
-  # BOTH tool lines of the fenced block, not just the first: the second one
-  # (lefthook · uv · copier) is part of the same record and had rotted the same
-  # way — `uv` read 0.11.32 against a live 0.12.5 on the day this was written.
-  ENVLINE="$(grep -E '^Hermes .*codex-cli .*Claude Code .*gh |^lefthook .*uv .*copier ' \
-               "$FORGE_DIR/docs/state.md" 2>/dev/null)"
+  # makes the next failure harder to attribute. Missing or malformed records
+  # ALSO warn, because a control that could not run has not passed (F65/F66).
+  ENVLINE="$(cat "$FORGE_DIR/hermes/recorded-environment" 2>/dev/null)"
   if [ -z "$ENVLINE" ]; then
-    warn "docs/state.md has no 'Hermes … codex-cli … Claude Code … gh' line to check."
+    warn "hermes/recorded-environment is missing, unreadable or empty."
     say  "      The recorded environment is the cause set for every later run; a"
     say  "      check that cannot find it has not passed it."
   else
-    # Recorded side: split the line on its separator and read the version out of
-    # the segment carrying each label. Splitting first is what keeps a greedy
-    # match on one label from reaching into another's segment.
-    _env_recorded() { # $1=label
-      printf '%s' "$ENVLINE" | tr '·' '\n' | grep -F "$1 " | head -1 \
-        | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1
+    _env_recorded() { # $1=binary; exactly one valid tool/version record
+      printf '%s\n' "$ENVLINE" | awk -v tool="$1" '
+        $1 == tool {
+          n++; version=$2
+          if (NF != 2 || $2 !~ /^[0-9]+\.[0-9]+(\.[0-9]+)?$/) bad=1
+        }
+        END { if (n == 1 && !bad) print version }'
     }
     _env_live() { # $1=binary -> first version-shaped token in its --version
       "$1" --version 2>&1 | head -1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1
@@ -1134,7 +1127,7 @@ if [ -n "$FORGE_DIR" ]; then
     # a pass. That is the exact failure this block's own comment forbids, so the
     # tally is asserted against the number of tools we set out to check.
     #
-    # `lefthook` is on the recorded line and is deliberately NOT here: it is
+    # `lefthook` is in the data file and is deliberately NOT here: it is
     # installed per-project by `make setup`, never globally, so there is no
     # host-level version to compare and preflight already WARNs about its
     # absence. Naming the exclusion is the point — an unexplained gap in a
@@ -1147,7 +1140,7 @@ if [ -n "$FORGE_DIR" ]; then
       if ! command -v "$_bin" >/dev/null 2>&1; then
         ENVBLIND="$ENVBLIND $_label(recorded, but not on PATH)"; continue
       fi
-      _live="$(_env_live "$_bin")"; _rec="$(_env_recorded "$_label")"
+      _live="$(_env_live "$_bin")"; _rec="$(_env_recorded "$_bin")"
       if [ -z "$_rec" ] || [ -z "$_live" ]; then
         ENVBLIND="$ENVBLIND $_label(unparsed on one side)"
       elif [ "$_rec" != "$_live" ]; then
@@ -1159,7 +1152,7 @@ if [ -n "$FORGE_DIR" ]; then
     # Both are reported. An earlier draft used `elif`, which swallowed the
     # "could not compare" signal exactly when something else was already wrong.
     if [ -n "$ENVDRIFT" ]; then
-      warn "docs/state.md's recorded environment has drifted:$ENVDRIFT"
+      warn "hermes/recorded-environment has drifted:$ENVDRIFT"
       say  "      Update it. When a run misbehaves this is what says whether a tool"
       say  "      upgrade is in the cause set — stale, it says the wrong thing."
     fi
@@ -1169,7 +1162,7 @@ if [ -n "$FORGE_DIR" ]; then
     fi
     if [ -z "$ENVDRIFT" ] && [ -z "$ENVBLIND" ]; then
       if [ "$ENVSEEN" = "$ENVWANT" ]; then
-        pass "docs/state.md's recorded environment matches the host ($ENVSEEN/$ENVWANT tools)"
+        pass "hermes/recorded-environment matches the host ($ENVSEEN/$ENVWANT tools)"
       else
         warn "only $ENVSEEN of $ENVWANT recorded tools were actually compared"
       fi

@@ -9,9 +9,9 @@
 # prose sentences in `docs/state.md`, and a third in `skills/forge-lane/SKILL.md`
 # §4 — each reconciled by its own `sed` in `scripts/verify.sh`. Swapping a model
 # meant editing all four by hand, and rewording any one of them made its `sed`
-# extract nothing, which is F65: the guard goes BLIND rather than red. The prose
-# copies remain, because a skill body and a state document must still say what
-# is pinned; they are now derived statements checked against this file.
+# extract nothing, which is F65: the guard goes BLIND rather than red. The
+# lane skill still states its pin and is checked against this file; state.md
+# points here without copying values.
 #
 # `source` IS THE ONLY PARSER. Do not add a `sed`, `grep -o` or `awk` reader for
 # these values anywhere. Every consumer is bash; a second parser is the same
