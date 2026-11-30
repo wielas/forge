@@ -12284,7 +12284,7 @@ CTSTUB
     for f in "$sd"/*.sh "$sd"/*.py; do
       [ -f "$f" ] || continue
       case "$(basename "$f")" in
-        verify.sh|preflight.sh|worker-env-probe.py) continue;;   # the harness; the preflight, which reads the token itself to probe it; and the probe, which runs a STUB claude through the helper on purpose
+        verify.sh|preflight.sh|worker-env-probe.py|run-report.py) continue;;   # the harness; the preflight, which reads the token itself to probe it; the probe, which runs a STUB claude through the helper on purpose; and the run report, which only names the engine in verdict records and never runs it
       esac
       first="$(grep -vE '^[[:space:]]*#' "$f" | grep -nE "(^|[^-[:alnum:]_./])claude[[:space:]].*(-p|--print)([[:space:]]|\$)|[\"']claude[\"']" | head -1 | cut -d: -f1)"
       [ -n "$first" ] || continue
