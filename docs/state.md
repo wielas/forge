@@ -70,13 +70,14 @@ proof of deployment. Validation and rollout evidence are recorded in the recover
 | The watchdog runs unattended on schedule | 728 calendar runs from 17 Nov 08:00 to 22 Nov 10:40, of about 735 expected. The gaps are a reboot left at the FileVault prompt (17 Nov 20:30–22:19) and 18 Nov 19:20–19:36. |
 | Holds and recoveries reach the owner's phone | The owner confirmed Telegram receipt of the 21 Nov alert and the 22 Nov recovery message. |
 | A paused cron reaches the owner within 30 minutes | 30 Nov: `forge-merge-watcher` paused at 13:34:43; the watchdog's 14:00:04 pass failed `ticker` (output 35 m old) and Telegram accepted the alert; resumed at 14:00:39, recovery sent at 14:10:04. |
+| A killed worker reaches the owner within 30 minutes | 30 Nov, in a rehearsal: the lane's managed worker and its children were SIGKILLed at 16:47:29; the dispatcher recorded `gave_up` (crashed) within a minute, and run-watch's 16:53:42 tick sent "WAITING ON YOU … the worker gave up (crashed)" with the unblock command; Hermes recorded it delivered. |
 | Recovery checks execute kernel behavior | Repeated-hold tests use isolated real Hermes cards; GitHub retry and archive tests use subprocess/board fixtures. Required CI covers the complete suite. |
 
 ## Gaps that remain
 
-- **A killed worker is not yet shown to reach the owner.** The paused-cron exercise passed (below);
-  the killed-worker one needs a live run. Scheduling holds on the calendar workaround; the launchd
-  interval fault is undiagnosed.
+- **Scheduling rests on a workaround.** Both fault exercises passed (below), but the launchd interval
+  fault behind the calendar workaround is undiagnosed. After a crashed lane, `forge rehearse --cleanup`
+  refuses until the lane's leftover worktree is removed by hand.
 - **The judge-unavailable hold is unexercised live.** On 21–22 Nov the Claude fallback token was
   refused for 17 h ("organization has disabled Claude subscription access") and recovered by itself;
   had Codex been out too, the verifier would have failed unnamed. #135 makes that one named hold
