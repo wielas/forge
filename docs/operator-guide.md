@@ -87,6 +87,7 @@ and `--reset` repairs a hello repo whose merge was never reverted. No test runs 
 
 ## The daily loop
 
+You plan with Claude Code on your laptop (`/scope` → `/architect` → `/roadmap`); the board runs on the Hermes host.
 Once the plan is on the board, the dispatcher spawns `forge-codex-lane` per lane card. Prejudge bounces
 red CI, scenarios that fail to test the promised behaviour, and scope creep. The verifier judges survivors.
 Use `/judge` for human review. Approved PRs wait for your merge unless the verifier has authority to merge them.
@@ -325,11 +326,13 @@ posture: UNGATED (merge gate unavailable on this plan: wielas/JobApp)
 
 `make preflight` warns. GitHub Actions still runs, and `scripts/prejudge.sh` checks `statusCheckRollup`
 and bounces a red PR. A human can still merge red or push directly to `main`. The local `no-main-push`
-lefthook guard can be bypassed with `--no-verify` or `LEFTHOOK=0`.
+lefthook guard can be bypassed with `--no-verify` or `LEFTHOOK=0`. On these products **merging is entirely a
+discipline question**: detection survives (Actions, prejudge), enforcement at merge time does not.
 
 To require a gate, use `REQUIRE_GATE=1 make commission …`. Only `1` enables it and other explicit values
 are refused. The stamped product’s `make protect` reports the cause on a 403. Where protection succeeds,
-branch protection enforces the merge gate. Check the reported posture on a 403.
+branch protection enforces the merge gate. On a 403, check the reported posture rather than assume: that is
+F79, and F120 is what it cost.
 
 ## Where projects go
 
