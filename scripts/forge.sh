@@ -252,7 +252,8 @@ def why: if .status == "ready" then "returned for changes (a human chunk sent ba
                            + judge_wait($jw)) end ),
 ( if (.waiting | length) == 0 then "  waiting on you: nothing"
   else "  waiting on you: \(.waiting | length)",
-       (.waiting[] | "    \(.id)  \(.title | short(70)) — \(why | short(100))") end ),
+       (.waiting[] | "    \(.id)  \(.title | short(70)) — "
+         + (if ((.reason // "") | startswith("env: judge-unavailable")) then why else (why | short(100)) end)) end ),
 ( if (.held_gates | length) > 0
   then "  held gates: " + ([.held_gates[] | "\(.title | split(":")[0] | short(24)) (\(.id))"] | join(", ")) else empty end ),
 ( if .landed_title == null then "  last landed: nothing yet"

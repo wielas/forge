@@ -237,6 +237,8 @@ def reply($board):
             + "Last hold: \(((.reason // "") | firstline | clean) as $r | if $r == "" then "no reason recorded" else ($r | short(160)) end)\n"
             + "Nothing dispatches a card in triage, and unblock and complete are refused there.\n"
             + "Do: hermes kanban --board \($board) specify \(.id) (the one way out: back to todo, for its implementer)"
+       elif ((.reason // "") | startswith("env: judge-unavailable"))
+       then "RECOVERING: \(.id) on \($board)\n\(.title | short(90))\n\(why)"
        else "WAITING ON YOU: \(.id) on \($board)\n\(.title | short(90))\n\(why | short(200))\nDo: \(reply($board) | short(280))" end)}))
    + (if $had then
      ( ($stallnow | map(. as $s | ($os[$s.key] // null) as $before | ($parks[$s.id] // null) as $p

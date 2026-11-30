@@ -200,11 +200,21 @@ stated "resets 1:20pm (Europe/Copenhagen)" is waited for, plus `FORGE_JUDGE_QUOT
 inside the allowance). It waits *holding the host's one worker slot*, so the lanes stop meanwhile, which is
 why the allowance is short: a reset past it holds at once. While it waits the card is `running`, and `forge
 status`, the digest and run-watch say "waiting for the Claude usage limit, back at <time>" instead of a stall
-(`~/.forge/judge-waits/<task-id>.json` is the record). When the allowance is spent the card blocks
-`env: claude usage limit (HTTP 429) — the judge could not run for <n>; …` with a Reply that is only
-`hermes kanban --board <board> unblock <id>` once the limit has reset: nothing in the PR was judged or found
-wrong, and the unblock runs the review from the start. A 401, a 5xx and an answer that is not JSON are not a
-usage limit and still hold at once as `env: judge-envelope — …`.
+(`~/.forge/judge-waits/<task-id>.json` is the record).
+
+**No judge engine available resumes by itself.** When every configured judge engine fails because of
+a spent usage limit, HTTP 401/403, a missing CLI or a missing login, the card holds as
+`env: judge-unavailable`, naming each attempt. The existing launchd watchdog checks these holds every
+ten minutes. It uses its existing successful Claude token probe taken after the hold, or a stated Codex reset plus 60 seconds
+(with the CLI present), and runs `hermes kanban --board <board> unblock <id>`. No extra model call is made
+for recovery. Missing Codex CLI/login holds can also resume when `codex login status` succeeds; after a
+Codex auth refusal its credentials must have been renewed since the hold. The review starts again;
+nothing was judged or merged during the outage.
+
+Recovery records are under `~/.forge/judge-resumes/cards.json`. A card resumes at most once per 30 minutes;
+after three resumes in the same outage it stays blocked and the watchdog reports that it needs the operator.
+A verdict, bounce or different hold resets that count. Inspect the engines and use the same unblock command
+after repairing the cause. A bad JSON/schema response or a 5xx keeps the existing envelope-failure path.
 
 **A lane card blocked `other: handoff-integrity — the review hand-off of <id> was
 refused by the kernel`** did all the work — the branch is pushed and the PR is open —

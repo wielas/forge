@@ -271,6 +271,10 @@ render_waiting() {
     printf '%s\n' "$reason" | awk '/^Reply: /{r=1} r && /^$/{exit} {print}' | format_waiting_fields
     return
   fi
+  if [ "$status" = blocked ] && [[ "$reason" == "env: judge-unavailable"* ]]; then
+    printf '%s\n' "${reason#env: judge-unavailable — }"
+    return
+  fi
   class="${reason%%:*}"
   if [ "$status" = triage ]; then
     class=other; headline="the card is in triage, which no script can complete (epic P8)"
@@ -300,6 +304,7 @@ waiting_kind() {
   [ "$status" = ready ]  && { printf 'returned\t\n'; return; }
   [ "$status" = triage ] && { printf 'triage\t\n'; return; }
   [ -n "$reason" ]       || { printf 'other\t\n'; return; }
+  case "$first" in "env: judge-unavailable"*) printf 'judge-unavailable\t%s\n' "${first#env: judge-unavailable — }"; return;; esac
   # The judge held by the Claude usage limit: an `env:` reason with nothing to fix, worded as what it is.
   case "$first" in "env: $USAGE_LIMIT_HOLD_HEAD"*) printf 'usage-limit\t%s\n' "${first#*: }"; return;; esac
   class="${first%%:*}"
@@ -331,6 +336,7 @@ def fact($n; $h; $board; $id):
   elif . == "interactive"    then "\(pl($n; "chunk"; "chunks")) for you to implement; nothing is built until you start."
   elif . == "returned"       then "\(pl($n; "human chunk"; "human chunks")) sent back for changes; their children and milestone gate wait."
   elif . == "usage-limit"    then "\(pl($n; "review"; "reviews")) held by the Claude usage limit; nothing was found wrong, and \(if $n == 1 then "it holds" else "they hold" end), with \(if $n == 1 then "its" else "their" end) children, until the limit resets and you unblock \(if $n == 1 then "it" else "each" end)."
+  elif . == "judge-unavailable" then "\(pl($n; "review"; "reviews")): \($h)"
   elif . == "triage"         then "\($n) in triage; no script can complete a triage card, so \(if $n == 1 then "it stays" else "they stay" end) until you decide."
   elif . == "other"          then "\($n) stopped for an unrecognised reason; read \(if $n == 1 then "it" else "each" end) with `hermes kanban --board \($board) show \(if $n == 1 then $id else "<card id>" end)`."
   else "\($n) blocked by \(.): \($h | short(90))" + (if $n > 1 then " (and \($n - 1) like it)" else "" end) + "; \(if $n == 1 then "it holds, with its children," else "they hold, with their children," end) until you fix the cause and unblock." end;
@@ -354,6 +360,8 @@ def step($board):
         "read the reasons with \(cmd($board; "show"; $id)), fix its branch, then /end-chunk."
       elif $c.kind == "usage-limit" then
         "wait for the Claude usage limit to reset, then \(cmd($board; "unblock"; $id)); the review runs again from the start."
+      elif $c.kind == "judge-unavailable" then
+        "\($c.headline); the watchdog reports if three resumes still fail."
       elif $c.kind == "triage" then
         "read it with \(cmd($board; "show"; $id)) and decide whether to keep it; no script can complete it."
       elif ($c.kind | unblockable) then
