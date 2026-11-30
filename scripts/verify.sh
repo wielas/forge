@@ -3879,6 +3879,7 @@ watchdog/watchdog-scripts-are-executable-and-share-the-state-root  both scripts 
 watchdog/token-alive-is-ok-and-throttled  a stub claude answering is_error false is an OK line, asked the verifier's question once per FORGE_WATCHDOG_TOKEN_EVERY with the root .env's token in its environment; the cached verdict and its age between probes; FORGE_WATCHDOG_TOKEN=0 skips; --no-alert asks and writes nothing; the binary named is the one that runs
 watchdog/token-dead-fails-and-alerts-once  is_error true is a FAIL with the reason and the remedy, exit 1 and one alert; asked again at FORGE_WATCHDOG_TOKEN_RETRY and not before; a renewed token gives OK and one recovery message
 watchdog/judge-recovery-<scenario>  scheduled recovery, CLI resolution without lost attempts, default and overridden boards, reset margin, cooldown, cap, current reason and readonly behavior; each rule mutant is caught
+watchdog/judge-board-discovery-hermes  native metadata enumeration when installed; otherwise a stated skip; omitted enumeration mutant is caught
 watchdog/judge-refused-token-words  a Claude 403 says the verifier falls back only to Codex; a wording mutant is caught
 watchdog/judge-availability-classification  auth, missing CLI and missing login qualify; content and HTTP 500 do not; auth mutation is caught
 watchdog/judge-stated-reset-is-recorded  Codex stated resets use the shared parser and survive into the hold; a parser mutant is caught
@@ -18041,11 +18042,14 @@ TR_STUB
   _tr_hash() { ( cd "$root/b-$1/kanban/boards/tr" && for f in kanban.db kanban.db-wal kanban.db-shm; do [ -f "$f" ] && { printf '%s ' "$f"; shasum -a 256 "$f" | cut -d' ' -f1; }; done ) | shasum -a 256 | cut -d' ' -f1; }
   # Query a COPY of the board (a WAL board is never opened mode=ro, nor in place).
   _tr_q() { # $1=board $2=sql
-    local c="$root/q-$1" s
-    rm -rf "$c"; mkdir -p "$c"
-    cp "$root/b-$1/kanban/boards/tr/kanban.db" "$c/k.db"
-    for s in -wal -shm; do [ -f "$root/b-$1/kanban/boards/tr/kanban.db$s" ] && cp "$root/b-$1/kanban/boards/tr/kanban.db$s" "$c/k.db$s"; done
-    sqlite3 "$c/k.db" "$2"
+    # Pipelines can call this twice at once: never share a copy or its WAL/SHM.
+    local c s result
+    c="$(mktemp -d "$root/q-$1.XXXXXX")" || return 1
+    s="$("$REPO_ROOT/scripts/board-snapshot.sh" "$root/b-$1/kanban/boards/tr/kanban.db" "$c")" \
+      || { rm -rf "$c"; return 1; }
+    sqlite3 "$s" "$2"; result=$?
+    rm -rf "$c"
+    return "$result"
   }
 
   # -- fixture-is-anonymised ----------------------------------------------------
@@ -18079,9 +18083,9 @@ TR_STUB
   # reads a COPY of it: the suite's own rule is that a WAL board is never opened in place.
   rm -rf "$root/b-anon"; mkdir -p "$root/b-anon/kanban/boards/tr"
   sqlite3 "$root/b-anon/kanban/boards/tr/kanban.db" < "$fixsql" >/dev/null 2>&1
-  local adb="$root/anon-copy.db"
-  rm -f "$adb" "$adb-wal" "$adb-shm"; cp "$root/b-anon/kanban/boards/tr/kanban.db" "$adb"
-  for n in -wal -shm; do [ -f "$root/b-anon/kanban/boards/tr/kanban.db$n" ] && cp "$root/b-anon/kanban/boards/tr/kanban.db$n" "$adb$n"; done
+  local adb
+  adb="$("$REPO_ROOT/scripts/board-snapshot.sh" "$root/b-anon/kanban/boards/tr/kanban.db" "$root/anon-copy")" \
+    || { bad "fixture-is-anonymised" "could not snapshot the fixture"; return; }
   detail="$(_tr_shape_diag "$adb")"
   # the control: a path, a URL and a real-looking id pasted into a copy must each be refused
   local mdb="$root/shape-mutant.db" mut_detail=""
@@ -18477,21 +18481,21 @@ promote|t_tr15||real
 TR_KPLAN
     out="$(cd / && "${kenv[@]}" "$tr" plan --board tr --file "$root/plan-kernel.txt" --actor forge-overseer --apply 2>&1)"; rc=$?
     [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -Fq 'board tr is empty (was 15)' || detail="$detail real-kernel-plan(rc=$rc:$(printf '%s' "$out" | tail -2 | tr '\n' ' '))"
-    rm -rf "$root/q-kernel"; mkdir -p "$root/q-kernel"; cp "$kdb" "$root/q-kernel/k.db"
-    for n in -wal -shm; do [ -f "$kdb$n" ] && cp "$kdb$n" "$root/q-kernel/k.db$n"; done
-    [ "$(sqlite3 "$root/q-kernel/k.db" "SELECT COUNT(*) FROM tasks WHERE status='triage'")" = 0 ] \
-      && [ "$(sqlite3 "$root/q-kernel/k.db" "SELECT COUNT(*) FROM tasks WHERE status='archived'")" = 15 ] \
-      && [ "$(sqlite3 "$root/q-kernel/k.db" "SELECT COUNT(*) FROM tasks WHERE status IN ('ready','todo') AND assignee IS NULL")" = 8 ] \
-      && [ "$(sqlite3 "$root/q-kernel/k.db" "SELECT COUNT(*) FROM task_comments WHERE author='forge-overseer' AND body LIKE 'triage % by forge-overseer: %'")" = 15 ] \
-      || detail="$detail real-kernel-board(triage=$(sqlite3 "$root/q-kernel/k.db" "SELECT status || ':' || COUNT(*) FROM tasks GROUP BY status" | tr '\n' ' '))"
+    rm -rf "$root/q-kernel"; mkdir -p "$root/q-kernel"
+    "$REPO_ROOT/scripts/board-snapshot.sh" "$kdb" "$root/q-kernel" >/dev/null || detail="$detail kernel-snapshot-failed"
+    [ "$(sqlite3 "$root/q-kernel/kanban.db" "SELECT COUNT(*) FROM tasks WHERE status='triage'")" = 0 ] \
+      && [ "$(sqlite3 "$root/q-kernel/kanban.db" "SELECT COUNT(*) FROM tasks WHERE status='archived'")" = 15 ] \
+      && [ "$(sqlite3 "$root/q-kernel/kanban.db" "SELECT COUNT(*) FROM tasks WHERE status IN ('ready','todo') AND assignee IS NULL")" = 8 ] \
+      && [ "$(sqlite3 "$root/q-kernel/kanban.db" "SELECT COUNT(*) FROM task_comments WHERE author='forge-overseer' AND body LIKE 'triage % by forge-overseer: %'")" = 15 ] \
+      || detail="$detail real-kernel-board(triage=$(sqlite3 "$root/q-kernel/kanban.db" "SELECT status || ':' || COUNT(*) FROM tasks GROUP BY status" | tr '\n' ' '))"
     # A title that Hermes's own parser would read as an option survives the promote (review fix 7), and
     # the ambient board variables never reached a real board (fix 8): nothing was created under them.
     sqlite3 "$kdb" "INSERT INTO tasks (id, title, body, status, created_at) VALUES ('t_trdash', '--help', 'dash body', 'triage', 1790600000);" >/dev/null 2>&1
     out="$(cd / && "${kenv[@]}" "$tr" promote --board tr --card t_trdash --reason r --actor forge-overseer --apply 2>&1)"; rc=$?
-    rm -rf "$root/q-kernel"; mkdir -p "$root/q-kernel"; cp "$kdb" "$root/q-kernel/k.db"
-    for n in -wal -shm; do [ -f "$kdb$n" ] && cp "$kdb$n" "$root/q-kernel/k.db$n"; done
-    { [ "$rc" = 0 ] && [ "$(sqlite3 "$root/q-kernel/k.db" "SELECT COUNT(*) FROM tasks WHERE title='--help' AND status IN ('ready','todo')")" = 1 ] \
-        && [ "$(sqlite3 "$root/q-kernel/k.db" "SELECT status FROM tasks WHERE id='t_trdash'")" = archived ]; } \
+    rm -rf "$root/q-kernel"; mkdir -p "$root/q-kernel"
+    "$REPO_ROOT/scripts/board-snapshot.sh" "$kdb" "$root/q-kernel" >/dev/null || detail="$detail kernel-snapshot-failed"
+    { [ "$rc" = 0 ] && [ "$(sqlite3 "$root/q-kernel/kanban.db" "SELECT COUNT(*) FROM tasks WHERE title='--help' AND status IN ('ready','todo')")" = 1 ] \
+        && [ "$(sqlite3 "$root/q-kernel/kanban.db" "SELECT status FROM tasks WHERE id='t_trdash'")" = archived ]; } \
       || detail="$detail real-kernel-dash-title(rc=$rc:$(printf '%s' "$out" | tail -1 | cut -c1-120))"
     [ ! -e "$HERMES_KANBAN_HOME" ] || detail="$detail the-ambient-kanban-home-was-written"
     if [ -n "$k_hs" ]; then export HERMES_KANBAN_HOME="$k_hv"; else unset HERMES_KANBAN_HOME; fi
@@ -24012,13 +24016,13 @@ WD_CURL
     [ "$WD_BARE" = 1 ] && pathv=/usr/bin:/bin
     if [ "$WD_BARE" = 1 ]; then
       wdout="$(env -i PATH="$pathv" HOME="$W/home" HERMES_HOME="$W/hermes" FORGE_STATE_ROOT="$W/state" FORGE_WATCHDOG_NOW="$NOW" \
-        HERMES_AGENT_DIR="$wj_source" FORGE_WATCHDOG_LAUNCHCTL="$W/bin/launchctl" FORGE_WATCHDOG_CURL="$W/bin/curl" FORGE_WATCHDOG_TOKEN="$WD_TOKEN" WD_STUB_DIR="$W/stub" $WD_X \
+        HERMES_AGENT_DIR="$W/no-hermes-source" PYTHONPATH= FORGE_WATCHDOG_LAUNCHCTL="$W/bin/launchctl" FORGE_WATCHDOG_CURL="$W/bin/curl" FORGE_WATCHDOG_TOKEN="$WD_TOKEN" WD_STUB_DIR="$W/stub" $WD_X \
         /bin/bash $WD_BASHFLAGS "$wds/watchdog.sh" "$@" 2>>"$W/stderr")"; wdrc=$?
     else
       wdout="$(env -u FORGE_WATCHDOG_TICK_MAX_MIN -u FORGE_WATCHDOG_REMIND_HOURS -u FORGE_WATCHDOG_ROOT -u HERMES_KANBAN_BOARD \
         -u FORGE_WATCHDOG_TOKEN_EVERY -u FORGE_WATCHDOG_TOKEN_RETRY -u FORGE_WATCHDOG_TOKEN_TIMEOUT -u FORGE_WATCHDOG_CLAUDE -u CLAUDE_CODE_OAUTH_TOKEN \
         HOME="$W/home" HERMES_HOME="$W/hermes" FORGE_STATE_ROOT="$W/state" FORGE_WATCHDOG_NOW="$NOW" \
-        HERMES_AGENT_DIR="$wj_source" FORGE_WATCHDOG_LAUNCHCTL="$W/bin/launchctl" FORGE_WATCHDOG_CURL="$W/bin/curl" FORGE_WATCHDOG_TOKEN="$WD_TOKEN" WD_STUB_DIR="$W/stub" $WD_X \
+        HERMES_AGENT_DIR="$W/no-hermes-source" PYTHONPATH= FORGE_WATCHDOG_LAUNCHCTL="$W/bin/launchctl" FORGE_WATCHDOG_CURL="$W/bin/curl" FORGE_WATCHDOG_TOKEN="$WD_TOKEN" WD_STUB_DIR="$W/stub" $WD_X \
         /bin/bash $WD_BASHFLAGS "$wds/watchdog.sh" "$@" 2>>"$W/stderr")"; wdrc=$?
     fi
     printf '%s\n' "$wdout" >> "$W/stdout.txt"
@@ -24400,7 +24404,7 @@ WD_UNBLOCK
 [ "$(cat "$WD_STUB_DIR/codex.login" 2>/dev/null)" = ok ]
 WD_CODEX_LOGIN
     chmod +x "$W/bin/hermes" "$W/bin/codex"
-    WD_X="FORGE_WATCHDOG_TICK_MAX_MIN=2000 FORGE_WATCHDOG_TOKEN_RETRY=0 FORGE_WATCHDOG_TOKEN_EVERY=0 PATH=$W/bin:$PATH FORGE_CODEX_BIN=$W/bin/codex CODEX_HOME=$W/codex-home HERMES_AGENT_DIR=$wj_source"
+    WD_X="FORGE_WATCHDOG_TICK_MAX_MIN=2000 FORGE_WATCHDOG_TOKEN_RETRY=0 FORGE_WATCHDOG_TOKEN_EVERY=0 PATH=$W/bin:$PATH FORGE_CODEX_BIN=$W/bin/codex CODEX_HOME=$W/codex-home HERMES_AGENT_DIR=$W/no-hermes-source"
     echo refused > "$W/stub/claude.mode"
     _wd_judge_hold 'env: judge-unavailable — no judge engine available (codex: usage limit; claude: 403 auth refused) — resumes by itself when one returns'
   }
@@ -24415,6 +24419,9 @@ WD_CODEX_LOGIN
     _wd_judge_world "judges-$scenario"
     starting="$NOW"
     case "$scenario" in
+      fallback-discovery)
+        echo alive > "$W/stub/claude.mode"; _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d fallback-discovery-not-used";;
       local-bin)
         mkdir -p "$W/home/.local/bin"
         mv "$W/bin/hermes" "$W/home/.local/bin/hermes"
@@ -24534,14 +24541,15 @@ PY_AUTH_NEW
     printf '%s' "$d"
   }
   local wj_case wj_mut wj_base wj_red wj_saved="$wds" wj_tree="$TMPROOT/watchdog-judge-mutants"
-  for wj_case in resume cooldown cap reset current readonly stale-token codex-login codex-auth local-bin missing-hermes default-board override-home; do
+  for wj_case in resume cooldown cap reset current readonly stale-token codex-login codex-auth local-bin missing-hermes default-board override-home fallback-discovery; do
     wj_base="$(_wd_judge_case "$wj_case")"
     rm -rf "$wj_tree"; mkdir -p "$wj_tree"; cp -R "$wds/." "$wj_tree/"
     case "$wj_case" in
+      fallback-discovery) wj_mut='s/return filesystem_board_databases()/return []/' ;;
       local-bin) wj_mut='s/return shutil.which("hermes") or .*/return shutil.which("hermes")/' ;;
       missing-hermes) wj_mut='s/if hermes_binary is None:/if False:/' ;;
       default-board) wj_mut='s/if not db.is_file():/if board == "default" or not db.is_file():/' ;;
-      override-home) wj_mut='s/sys.path.insert(0, sys.argv\[1\])/sys.path.insert(0, sys.argv[1]); __import__("os").environ.pop("HERMES_KANBAN_HOME", None)/' ;;
+      override-home) wj_mut='s/os.environ.get("HERMES_KANBAN_HOME", "").strip()/""/' ;;
       resume) wj_mut='s/if not (claude_returned or codex_ok):/if False:/' ;;
       cooldown) wj_mut='s/now - record\["last"\] < 1800/now - record["last"] < 0/' ;;
       cap) wj_mut='s/record\["count"\] >= 3/record["count"] >= 300/' ;;
@@ -24562,6 +24570,37 @@ PY_AUTH_NEW
       bad "judge-recovery-$wj_case" "baseline:$wj_base mutant:$wj_red"
     fi
   done
+
+  # This integration check uses Hermes only when installed. Every recovery case
+  # above deliberately points HERMES_AGENT_DIR at a missing fixture directory,
+  # so the filesystem fallback and all its mutants run in Hermes-free CI.
+  _wd_native_boards() {
+    env -u HERMES_KANBAN_HOME HOME="$W/home" HERMES_HOME="$W/hermes" HERMES_AGENT_DIR="$wj_source" PYTHONPATH= \
+      python3 - "$1" "$W/hermes/kanban/boards/judges/kanban.db" <<'PY_NATIVE_BOARDS'
+import importlib.util, sys
+from pathlib import Path
+from unittest.mock import patch
+spec = importlib.util.spec_from_file_location("resume", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+with patch.object(m, "filesystem_board_databases", side_effect=AssertionError("Hermes discovery fell back")):
+    assert ("judges", Path(sys.argv[2])) in m.board_databases()
+PY_NATIVE_BOARDS
+  }
+  if [ -x "${WCTX_PY:-}" ] && [ -f "$wj_source/hermes_cli/kanban_db.py" ]; then
+    d=""; _wd_judge_world native-discovery
+    _wd_native_boards "$wds/judge-resume.py" > "$W/native.log" 2>&1 || d="$d native-discovery-failed"
+    rm -rf "$wj_tree"; mkdir -p "$wj_tree"; cp -R "$wds/." "$wj_tree/"
+    sed 's/return hermes_board_databases()/return []/' "$wds/judge-resume.py" > "$wj_tree/judge-resume.py"
+    cmp -s "$wds/judge-resume.py" "$wj_tree/judge-resume.py" && d="$d native-mutant-missed"
+    if [ -z "$d" ] && ! _wd_native_boards "$wj_tree/judge-resume.py" > "$W/native-mutant.log" 2>&1; then
+      ok "judge-board-discovery-hermes (native metadata API; omitted enumeration mutation is caught)"
+    else
+      bad "judge-board-discovery-hermes" "$d native-mutant-stayed-green"
+    fi
+  else
+    skip "judge-board-discovery-hermes" "hermes (and its venv python) not installed"
+  fi
 
   d=""; _wd_judge_world judge-token-words; _wd_run --no-alert
   printf '%s' "$wdout" | grep -qF 'the verifier falls back only to Codex now' || d="$d missing-token-words"

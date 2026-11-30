@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Watchdog recovery for judge holds. Snapshots in, Hermes CLI writes only."""
 import argparse
+from contextlib import closing
 import fcntl
 import json
 import os
@@ -19,11 +20,26 @@ def resolve_hermes():
     return shutil.which("hermes") or shutil.which(str(Path.home() / ".local/bin/hermes"))
 
 
-def board_databases():
+def filesystem_board_databases():
+    # HERMES_KANBAN_HOME is the Hermes root, rather than its kanban subdirectory.
+    root = Path(os.environ.get("HERMES_KANBAN_HOME", "").strip() or
+                os.environ.get("HERMES_HOME", "").strip() or str(Path.home() / ".hermes")).expanduser()
+    boards = [("default", root / "kanban.db")] if (root / "kanban.db").is_file() else []
+    for db in sorted((root / "kanban/boards").glob("*/kanban.db")):
+        board = db.parent.name
+        if board != "default" and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", board):
+            boards.append((board, db))
+    return boards
+
+
+def hermes_board_databases():
     # Reuse Hermes' metadata-only enumeration and path resolver. In particular,
     # HERMES_KANBAN_HOME is a Hermes root, and default lives at root/kanban.db.
     # No board is opened here; database reads below still use board-snapshot.sh.
     scripts = Path(__file__).parent
+    source = Path(os.environ.get("HERMES_AGENT_DIR", Path.home() / ".hermes/hermes-agent")).expanduser().resolve()
+    if not (source / "hermes_cli/kanban_db.py").is_file():
+        raise ImportError("Hermes source is not installed")
     # launchd may find macOS' Python 3.9 before Homebrew's Python. Hermes' PM
     # selector needs a newer bootstrap; try the available PATH interpreters.
     bootstraps = dict.fromkeys([sys.executable] + [str(Path(directory) / "python3")
@@ -39,8 +55,7 @@ def board_databases():
         except subprocess.CalledProcessError as error:
             selection_error = error
     else:
-        raise selection_error or RuntimeError("cannot resolve Hermes interpreter")
-    source = Path(os.environ.get("HERMES_AGENT_DIR", Path.home() / ".hermes/hermes-agent"))
+        raise selection_error or OSError("cannot resolve Hermes interpreter")
     inventory = subprocess.run([selected.stdout.strip(), "-c", """
 import json, sys
 sys.dont_write_bytecode = True
@@ -49,6 +64,15 @@ from hermes_cli import kanban_db as kb
 print(json.dumps(kb.list_boards(include_archived=False)))
 """, str(source)], capture_output=True, text=True, check=True, timeout=30)
     return [(entry["slug"], Path(entry["db_path"])) for entry in json.loads(inventory.stdout)]
+
+
+def board_databases():
+    try:
+        return hermes_board_databases()
+    except (ImportError, OSError, ValueError, KeyError, subprocess.SubprocessError):
+        # CI and hosts without an importable Hermes still have the same on-disk
+        # layout. Enumerate paths only; every actual read remains a snapshot.
+        return filesystem_board_databases()
 
 
 def save(path, data):
@@ -97,7 +121,7 @@ def recover(state, now, claude_ok, claude_at):
                 if snap.returncode or not snap.stdout.strip():
                     print(f"warn {board}: judge recovery could not snapshot board")
                     continue
-                with sqlite3.connect(snap.stdout.strip()) as conn:
+                with closing(sqlite3.connect(snap.stdout.strip())) as conn:
                     tasks = conn.execute("SELECT id, status FROM tasks").fetchall()
                     events = conn.execute("SELECT id, task_id, kind, payload, created_at FROM task_events "
                                           "ORDER BY created_at, id").fetchall()
