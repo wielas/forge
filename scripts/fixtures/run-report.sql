@@ -3,14 +3,14 @@ PRAGMA journal_mode=wal;
 CREATE TABLE tasks(id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
                    created_at INTEGER NOT NULL, started_at INTEGER, completed_at INTEGER);
 CREATE TABLE task_runs(id INTEGER PRIMARY KEY, task_id TEXT NOT NULL, profile TEXT,
-                       status TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER);
+                       status TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, metadata TEXT);
 CREATE TABLE task_events(id INTEGER PRIMARY KEY, task_id TEXT NOT NULL, kind TEXT NOT NULL,
                          payload TEXT, created_at INTEGER NOT NULL, run_id INTEGER);
 INSERT INTO tasks VALUES
  ('a','CHUNK-1: billed','done',90,100,200),
  ('b','CHUNK-2: subscription','done',95,110,260),
  ('c','CHUNK-3: open','running',240,250,NULL);
-INSERT INTO task_runs VALUES
+INSERT INTO task_runs(id,task_id,profile,status,started_at,ended_at) VALUES
  (1,'a','forge-codex-lane','done',100,160),
  (2,'a','forge-verifier','done',180,200),
  (3,'b','forge-codex-lane','done',110,220),

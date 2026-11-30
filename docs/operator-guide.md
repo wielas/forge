@@ -50,10 +50,16 @@ verifier time, bounce and hold events, operator touches, lane tokens and each re
 The total elapsed time spans the earliest chunk start to the latest completion (or now for open work);
 active times sum task runs. Missing usage or timing stays `UNKNOWN`, with known subtotals shown separately.
 Review history comes from `<state root>/verdicts/history/`; the latest verdict supplies only a missing final
-round. Bounces without retained rounds remain unrecorded, and make the cost total `UNKNOWN-partial`.
+round. Bounces without retained judge rounds or gate-stage evidence remain unrecorded, and make the
+cost total `UNKNOWN-partial`. Deterministic gate bounces do not imply judge usage. A completion with
+no final verdict leaves review coverage unknown without inventing a judge round. Only explicit
+`cost_basis: billed` is billed dollars (`cost_usd` in JSON); other Claude dollar amounts are labeled
+list-price estimates (`estimated_cost_usd`), including OAuth subscription calls. Claude judge tokens
+include input, cache creation, cache reads and output; Codex input already includes cached reads.
 Codex judge usage is subscription tokens. Lane attempts retain cumulative tokens under
 `<state root>/lane-usage/`; repeated records of a session count once, using the last record. Older runs fall
-back to their retained session's rollout; overwritten older session identities cannot be recovered.
+back to their retained session's rollout (plain or `.jsonl.zst`); more lane runs than retained sessions
+make the subtotal `UNKNOWN-partial`. Overwritten older session identities cannot be recovered.
 The event-derived operator-touch rule is documented beside `operator_touch` in `scripts/run-report.py`.
 Exit 0 means a report was produced (possibly partial); exit 2 means usage or board-read failure.
 

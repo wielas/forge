@@ -51,7 +51,7 @@ def combine(parts):
     return result
 
 
-def lane_usage(root, sessions, board, task):
+def lane_usage(root, sessions, board, task, lane_runs):
     latest = {}
     path = root / "lane-usage" / f"{board}-{task}.jsonl"
     try:
@@ -73,12 +73,59 @@ def lane_usage(root, sessions, board, task):
                 latest[session] = None
     except OSError:
         pass
-    values = list(latest.values()) or [None]
+    # A resumed session may cover several runs, but no evidence proves that
+    # older runs used it. Preserve their missing coverage instead of guessing.
+    missing_sessions = max(0, lane_runs - len(latest))
+    values = list(latest.values()) + [None] * missing_sessions
+    values = values or [None]
     values = [v if usage_reader.valid_usage(v) else None for v in values]
     return {k: measured([v[k] if v else None for v in values]) for k in usage_reader.FIELDS}
 
 
-def judge_rounds(verdicts, history, board, task, bounces, done):
+GATE_SCHEMAS = {"forge.gate.v1": "gate", "forge.mergecheck.v1": "merged-tree",
+                "forge.mutation.v1": "mutation-probe"}
+GATE_STAGES = {"gate": "gate", "gate-block": "gate", "deterministic-gate": "gate",
+               "merged-tree": "merged-tree", "merge-check": "merged-tree",
+               "mutation-probe": "mutation-probe"}
+LANE_PROFILES = ("forge-codex-lane", "forge-lane")
+
+
+def decision_stage(payload):
+    payload = obj(payload)
+    # A scored judge may contain a nested clear gate_result; it is still a judge.
+    if payload.get("schema") == "forge.judge.v1":
+        return "judge"
+    if payload.get("schema") in GATE_SCHEMAS:
+        return GATE_SCHEMAS[payload["schema"]]
+    if payload.get("stage") in GATE_STAGES:
+        return GATE_STAGES[payload["stage"]]
+    for key in ("metadata", "decision", "payload"):
+        if payload.get(key):
+            stage = decision_stage(payload[key])
+            if stage:
+                return stage
+    return None
+
+
+def judge_tokens(engine, cost):
+    # Claude input excludes cache reads/writes; Codex input includes cached reads.
+    fields = ("input_tokens", "output_tokens", "cache_creation_input_tokens")
+    if engine == "claude":
+        fields += ("cache_read_input_tokens",)
+    elif engine != "codex":
+        return None
+    values = [number(cost.get(k)) for k in fields]
+    return sum(values) if all(v is not None for v in values) else None
+
+
+def gate_bounce_record(record):
+    payload = record["payload"]
+    return (record["action"] != "exception" and payload.get("result") not in ("pass", "clear") and
+            (record["action"] in ("bounce", "gate-block") or
+             payload.get("result") in ("block", "conflict", "check-failed", "survived")))
+
+
+def judge_rounds(verdicts, history, board, task, bounce_events, done, runs):
     records = [r for r in history if r.get("board") == board and r.get("chunk") == task]
     records.sort(key=lambda r: r.get("recorded_at", ""))
     rounds = [dict(source="archive", action=r.get("action"), payload=r["payload"])
@@ -87,26 +134,41 @@ def judge_rounds(verdicts, history, board, task, bounces, done):
     # Latest is only one final round, never a replacement for overwritten bounces.
     if isinstance(latest, dict) and not any(r["payload"] == latest for r in rounds):
         rounds.append(dict(source="latest-final-only", action=latest.get("verdict"), payload=latest))
-    missing_bounces = max(0, bounces - sum(r["payload"].get("verdict") == "bounce" for r in rounds))
+    gates = [r for r in rounds if decision_stage(r["payload"]) in GATE_STAGES.values()]
+    rounds = [r for r in rounds if r not in gates]
+    event_stages = [decision_stage(e.get("payload")) or decision_stage(runs.get(e.get("run_id"), {}).get("metadata"))
+                    for e in bounce_events]
+    # Match by stage so an event and its archive explain ONE bounce. Gate-stage
+    # decisions never imply judge usage; an exception archive proves no transition.
+    gate_bounces = sum(max(event_stages.count(stage), sum(
+        decision_stage(r["payload"]) == stage and gate_bounce_record(r)
+        for r in gates)) for stage in set(GATE_STAGES.values()))
+    recorded_bounces = sum(r["payload"].get("verdict") == "bounce" for r in rounds)
+    missing_bounces = max(0, len(bounce_events) - gate_bounces - recorded_bounces)
     missing_final = int(done and not any(r["payload"].get("verdict") in ("approve", "approve-with-nits") for r in rounds))
     missing = missing_bounces + missing_final
     result = []
     for r in rounds:
         p = r["payload"]
         cost = obj(p.get("cost"))
-        engine = p.get("judge_engine")
+        # Older Claude payloads predate judge_engine (their producer stamped opus).
+        engine = p.get("judge_engine") or ("claude" if p.get("judge_model") == "opus" else None)
         subscription = engine == "codex" or cost.get("cost_basis") == "subscription"
-        tokens = number(p.get("tokens_estimate"))
-        if tokens is None and all(number(cost.get(k)) is not None for k in ("input_tokens", "output_tokens")):
-            tokens = cost["input_tokens"] + cost["output_tokens"] + (number(cost.get("cache_creation_input_tokens")) or 0)
+        basis = "subscription" if subscription else "billed" if cost.get("cost_basis") == "billed" else "estimated_list_price"
         result.append(dict(source=r["source"], engine=engine, model=p.get("judge_model"),
-                           verdict=p.get("verdict"), tokens=tokens, token_usage={k: v for k, v in cost.items() if k.endswith("_tokens")},
-                           cost_basis="subscription" if subscription else cost.get("cost_basis", "billed"),
+                           verdict=p.get("verdict"), tokens=judge_tokens(engine, cost),
+                           token_usage={k: v for k, v in cost.items() if k.endswith("_tokens")},
+                           cost_basis=basis,
                            total_cost_usd=None if subscription else number(cost.get("total_cost_usd"))))
-    billed = [r["total_cost_usd"] for r in result if r["cost_basis"] != "subscription"]
-    dollars = measured(billed + [None] * missing) if billed or missing else measured([0])
+    def dollars(basis):
+        values = [r["total_cost_usd"] for r in result if r["cost_basis"] == basis]
+        return measured((values or [0]) + [None] * missing)
     subscription = [r["tokens"] for r in result if r["cost_basis"] == "subscription"]
-    return dict(rounds=result, unrecorded_rounds=missing, cost_usd=dollars,
+    # A completion alone cannot prove a judge ran. Missing final evidence is
+    # unknown review coverage, separate from event-proven unrecorded rounds.
+    return dict(rounds=result, gate_decisions=len(gates), unrecorded_rounds=missing_bounces,
+                unknown_final_reviews=missing_final,
+                cost_usd=dollars("billed"), estimated_cost_usd=dollars("estimated_list_price"),
                 tokens=measured([r["tokens"] for r in result] + [None] * missing),
                 subscription_tokens=measured((subscription or [0]) + [None] * missing))
 
@@ -147,7 +209,7 @@ def report(db, board, root, sessions, verdicts, now):
     for task in tasks:
         task_runs = [r for r in runs if r["task_id"] == task["id"]]
         if not (task["title"].startswith("CHUNK-") or
-                any(r.get("profile") == "forge-codex-lane" for r in task_runs)):
+                any(r.get("profile") in LANE_PROFILES for r in task_runs)):
             continue
         task_events = [e for e in events if e["task_id"] == task["id"]]
         start = task.get("started_at")
@@ -156,19 +218,22 @@ def report(db, board, root, sessions, verdicts, now):
         end = task.get("completed_at") if task["status"] in ("done", "archived") else now
         windows.append((start, end) if duration(start, end) is not None else None)
         active = {}
-        for role, names in (("lane", ("forge-codex-lane",)), ("verifier", ("forge-verifier", "forge-prejudge"))):
+        for role, names in (("lane", LANE_PROFILES), ("verifier", ("forge-verifier", "forge-prejudge"))):
             role_runs = [r for r in task_runs if r.get("profile") in names]
             values = [duration(r.get("started_at"), r.get("ended_at") if r.get("ended_at") is not None
                                else now if r.get("status") == "running" else None) for r in role_runs]
             # No retained runs for a role means its historical active time is unknown.
             active[role] = measured(values or [None])
-        bounces = sum(e["kind"] in ("changes_requested", "review_reopened") for e in task_events)
-        judge = judge_rounds(verdicts, history, board, task["id"], bounces, task["status"] == "done")
+        bounce_events = [e for e in task_events if e["kind"] in ("changes_requested", "review_reopened")]
+        bounces = len(bounce_events)
+        judge = judge_rounds(verdicts, history, board, task["id"], bounce_events, task["status"] == "done",
+                             {r["id"]: r for r in task_runs})
         chunks.append(dict(task=task["id"], title=task["title"], status=task["status"],
                            elapsed_seconds=measured([duration(start, end)]), active_seconds=active,
                            bounces=bounces, holds=sum(e["kind"] == "blocked" for e in task_events),
                            operator_touches=sum(operator_touch(e, profiles) for e in task_events),
-                           lane_tokens=lane_usage(root, sessions, board, task["id"]), judge=judge))
+                           lane_tokens=lane_usage(root, sessions, board, task["id"],
+                                                  sum(r.get("profile") in LANE_PROFILES for r in task_runs)), judge=judge))
     totals = {k: sum(c[k] for c in chunks) for k in ("bounces", "holds", "operator_touches")}
     known_windows = [w for w in windows if w is not None]
     span = duration(min(w[0] for w in known_windows), max(w[1] for w in known_windows)) if known_windows else None
@@ -177,7 +242,10 @@ def report(db, board, root, sessions, verdicts, now):
     totals["lane_tokens"] = {k: combine([c["lane_tokens"][k] for c in chunks]) for k in usage_reader.FIELDS}
     totals["judge"] = dict(rounds=sum(len(c["judge"]["rounds"]) for c in chunks),
                            unrecorded_rounds=sum(c["judge"]["unrecorded_rounds"] for c in chunks),
+                           gate_decisions=sum(c["judge"]["gate_decisions"] for c in chunks),
+                           unknown_final_reviews=sum(c["judge"]["unknown_final_reviews"] for c in chunks),
                            cost_usd=combine([c["judge"]["cost_usd"] for c in chunks]),
+                           estimated_cost_usd=combine([c["judge"]["estimated_cost_usd"] for c in chunks]),
                            tokens=combine([c["judge"]["tokens"] for c in chunks]),
                            subscription_tokens=combine([c["judge"]["subscription_tokens"] for c in chunks]))
     return dict(schema="forge.run-report.v1", board=board, as_of=now, chunks=chunks, totals=totals)
@@ -192,15 +260,23 @@ def display(value, unit=""):
 
 
 def cost_text(judge):
-    cost = judge["cost_usd"]
-    text = "UNKNOWN" if cost["known"] is None else f"${cost['known']:.2f} known"
+    billed, estimate = judge["cost_usd"], judge["estimated_cost_usd"]
+    parts = []
+    if billed["known"]:
+        parts.append(f"${billed['known']:.2f} billed known")
+    if estimate["known"]:
+        parts.append(f"~${estimate['known']:.2f} list-price est.")
+    text = " + ".join(parts) or ("UNKNOWN" if billed["known"] is None or estimate["known"] is None else "$0.00 known")
     missing = judge["unrecorded_rounds"]
     if missing:
         text += f" + {missing} unrecorded rounds"
-    other = cost["unknown"] - missing
+    final = judge["unknown_final_reviews"]
+    if final:
+        text += f" + {final} UNKNOWN final review(s)"
+    other = billed["unknown"] + estimate["unknown"] - 2 * (missing + final)
     if other:
         text += f" + {other} UNKNOWN cost rounds"
-    if cost["unknown"]:
+    if missing or final or other:
         text += " (UNKNOWN-partial)"
     return text
 
@@ -219,7 +295,9 @@ def print_text(result):
         if isinstance(j["rounds"], list):
             for i, r in enumerate(j["rounds"], 1):
                 cost = "subscription usage" if r["cost_basis"] == "subscription" else (
-                    "UNKNOWN dollars" if r["total_cost_usd"] is None else f"${r['total_cost_usd']:.2f}")
+                    "UNKNOWN dollars" if r["total_cost_usd"] is None else
+                    f"${r['total_cost_usd']:.2f} billed" if r["cost_basis"] == "billed" else
+                    f"~${r['total_cost_usd']:.2f} list-price est.")
                 print(f"  round {i}: {r['engine'] or 'UNKNOWN engine'} / {r['model'] or 'UNKNOWN model'}; "
                       f"{r['tokens'] if r['tokens'] is not None else 'UNKNOWN'} tokens; {cost} ({r['source']})")
 
