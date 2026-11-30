@@ -408,7 +408,7 @@ chk_token() {
   case "$ENV_FILE" in "$HOME"/*) env_shown="~/${ENV_FILE#"$HOME"/}";; *) env_shown="$ENV_FILE";; esac
   case "$TK_VERDICT" in
     fail)
-      txt="the verifier's claude token did not authenticate ($(wd_clean "$TK_REASON")) - renew CLAUDE_CODE_OAUTH_TOKEN in $env_shown and restart the gateway"
+      txt="the verifier's claude token did not authenticate ($(wd_clean "$TK_REASON")); the verifier falls back only to Codex now - renew CLAUDE_CODE_OAUTH_TOKEN in $env_shown and restart the gateway"
       if [ "$TK_TRIED" = "$TK_AT" ]; then txt="$txt [asked $ago]"
       else txt="$txt [asked $ago; the re-check could not ask: $(printf '%s' "$note" | cut -c1-50)]"; fi
       res fail token "$txt";;
@@ -520,6 +520,26 @@ chk_cron_output ticker forge-merge-watcher "$((TICK_MAX_MIN * 60))" m
 chk_cron_output digest forge-digest "$((DIGEST_MAX_H * 3600))" h
 chk_auto_decompose
 chk_token
+
+# launchd owns recovery: it already probes Claude, and unlike Hermes' worker it
+# can issue the operator's unblock command. Reuse this tick, never a new job or
+# a paid judge call. Read-only watchdog invocations never unblock or write state.
+if [ "$READONLY" = 0 ]; then
+  _judge_claude_ok=""
+  if [ "$TOKEN_ON" != 0 ] && [ "${TK_VERDICT:-none}" = ok ] && [ "${TK_TRIED:-0}" = "${TK_AT:-1}" ]; then
+    _judge_claude_ok=--claude-ok
+  fi
+  _judge_resume="$(python3 "$HERE/judge-resume.py" \
+    --boards "${HERMES_KANBAN_HOME:-$HERMES_HOME/kanban}/boards" \
+    --state "$(forge_state_root)/judge-resumes" --now "$NOW" --claude-at "${TK_AT:-0}" ${_judge_claude_ok:+"$_judge_claude_ok"})"
+  while IFS= read -r _judge_line; do
+    case "$_judge_line" in
+      operator\ *) res fail judge-resume "${_judge_line#operator }";;
+      warn\ *) res warn judge-resume "${_judge_line#warn }";;
+      ok\ *) res ok judge-resume "${_judge_line#ok }";;
+    esac
+  done <<< "$_judge_resume"
+fi
 
 if [ -z "$FAIL_NAMES" ]; then OBSERVED=healthy; else OBSERVED=unhealthy; fi
 [ -z "$STATE_NOTE" ] || echo "note: $STATE_NOTE"

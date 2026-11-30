@@ -1292,16 +1292,11 @@ judge_quota_span() {
 # did not says what the limit said. The block's kind comes from the card's own events (hold_call), never `substrate`:
 # a block with no kind counts as a re-block of any earlier block with none, and the kernel's second one is `triage`.
 judge_quota_hold() {   # $1=why this is a hold
-  local reason
-  if [ "${JUDGE_CLAUDE_DIAGNOSTIC_PRINTED:-0}" != 1 ]; then
-    printf 'judge: claude failed: %s\n' "$(printf '%s' "$1" | sed -n '1p' | cut -c1-240)" >&2
-    JUDGE_CLAUDE_DIAGNOSTIC_PRINTED=1
-  fi
-  reason="$(judge_usage_limit_reason "$1" "$BOARD" "$CHUNK")"
-  if [ "${JUDGE_ATTEMPT_COUNT:-0}" -gt 0 ] && [ -n "${JUDGE_ATTEMPT_SUMMARY:-}" ]; then
-    reason="$reason; tried: $JUDGE_ATTEMPT_SUMMARY"
-  fi
-  envelope substrate-block "" null "$reason" 3 "$(hold_call "$reason")" null
+  JUDGE_CLAUDE_REASON="claude usage limit (HTTP 429): $1"
+  JUDGE_CLAUDE_UNAVAILABLE=1
+  judge_record_failure claude "$JUDGE_CLAUDE_REASON"
+  judge_unavailable_hold
+  substrate "env: judge-envelope — $(judge_hold_with_attempts "$JUDGE_CLAUDE_REASON")"
 }
 
 # A record for the readers (forge status, the digest, run-watch): this card is `running` and asleep until <epoch>.
@@ -1414,8 +1409,26 @@ JUDGE_ENGINE=""
 CODEX_USAGE_LIMIT=0
 JUDGE_LAST_ENGINE=""
 JUDGE_LAST_FAILURE_REASON=""
+JUDGE_CONTENT_FAILURE=0
+JUDGE_UNAVAILABLE_SUMMARY=""
+judge_unavailable_hold() {
+  [ "$JUDGE_CONTENT_FAILURE" = 0 ] || return 0
+  local reason="env: judge-unavailable — no judge engine available ($JUDGE_UNAVAILABLE_SUMMARY) — resumes by itself when one returns"
+  envelope substrate-block "" null "$reason" 3 "$(hold_call "$reason")" null
+}
 judge_record_failure() { # engine, reason -> one bounded diagnostic line
-  local engine="$1" why="$2" one
+  local engine="$1" why="$2" one unavailable usage=0
+  case "$engine" in
+    codex) usage="${CODEX_USAGE_LIMIT:-0}";;
+    claude) usage="${JUDGE_CLAUDE_UNAVAILABLE:-0}";;
+  esac
+  unavailable="$(printf '%s' "$why" | python3 "$HERE/judge-availability.py" "$engine" "$usage")"
+  if [ -n "$unavailable" ]; then
+    [ -z "$JUDGE_UNAVAILABLE_SUMMARY" ] || JUDGE_UNAVAILABLE_SUMMARY="$JUDGE_UNAVAILABLE_SUMMARY; "
+    JUDGE_UNAVAILABLE_SUMMARY="$JUDGE_UNAVAILABLE_SUMMARY$engine: $unavailable"
+  else
+    JUDGE_CONTENT_FAILURE=1
+  fi
   one="$(printf '%s' "$why" | sed -n '1p' | tr '\n' ' ' | cut -c1-240)"
   [ -n "$one" ] || one="no reason was reported"
   printf 'judge: %s failed: %s\n' "$engine" "$one" >&2
@@ -1582,6 +1595,10 @@ judge_codex() {
 
 judge_claude() {
   JUDGE_CLAUDE_REASON=""
+  JUDGE_CLAUDE_UNAVAILABLE=0
+  if ! type -P claude >/dev/null 2>&1; then
+    JUDGE_CLAUDE_REASON="env: judge-envelope — claude binary is not on PATH"; return 1
+  fi
   JUDGE_CLAUDE_LAST=1
   [ "$JUDGE_ORDER" = "claude codex" ] && JUDGE_CLAUDE_LAST=0
   verdict=""
@@ -1589,6 +1606,7 @@ judge_claude() {
   # The loop (not its body) is this slice's: a judge call refused for the account's usage limit is made again after a
   # wait (judge_quota_pause, above). Every line between the two markers is the control arm, unmoved.
   while :; do
+  { # Capture CLI login errors without changing the pinned control arm.
 # --- PINNED REGION (control arm) — do not reindent, do not edit. ------------
    STAMPED='["pr","judge_model","tokens_estimate","cost","session_id"]'
    VERDICT_SCHEMA="$(jq -c --argjson stamped "$STAMPED" '
@@ -1615,6 +1633,7 @@ judge_claude() {
      | .session_id = $env.session_id
    ')"
 # --- end pinned region ------------------------------------------------------
+  } 2> "$TMP/claude.stderr"
     [ -z "${verdict:-}" ] && judge_quota_pause && continue
     break
   done
@@ -1627,6 +1646,13 @@ judge_claude() {
   if [ "$JUDGE_CLAUDE_LAST" != 1 ] \
      && [ "$(printf '%s' "$raw" | jq -r 'if .api_error_status == 429 then "429" else "" end' 2>/dev/null)" = 429 ]; then
     JUDGE_CLAUDE_REASON="claude usage limit (HTTP 429)"
+    JUDGE_CLAUDE_UNAVAILABLE=1
+    return 1
+  fi
+  local unavailable
+  unavailable="$( { printf '%s' "$raw"; cat "$TMP/claude.stderr"; } | python3 "$HERE/judge-availability.py" claude 0)"
+  if [ -n "$unavailable" ]; then
+    JUDGE_CLAUDE_REASON="env: judge-envelope — claude: $unavailable"
     return 1
   fi
   JUDGE_CLAUDE_REASON="$(printf '%s' "$raw" | jq -r '
@@ -1669,6 +1695,7 @@ if [ -z "${verdict:-}" ] && [ "$JUDGE_ORDER" = "claude codex" ]; then
 fi
 
 [ -n "${verdict:-}" ] || {
+  judge_unavailable_hold
   if [ "$JUDGE_LAST_ENGINE" = codex ] && [ "${CODEX_USAGE_LIMIT:-0}" = 1 ]; then
     reason="$(judge_hold_with_attempts "env: judge-envelope — codex usage limit: $JUDGE_LAST_FAILURE_REASON")"
     envelope substrate-block "" null "$reason" 3 "$(hold_call "$reason")" null

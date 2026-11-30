@@ -3619,12 +3619,13 @@ verifier/claude-token-reaches-every-claude-call-site  P36: every script that cal
 verifier/claude-token-mutation-is-caught  P36: no fallback, a clobbered token, the profile .env read, first-line-wins, a token left in the caller, xtrace left on, an unsourced call site and a missing helper each turn the two checks above red
 verifier/claude-token-reaches-the-judge-call  P36: the real prejudge-review.sh, fenced with the token unset, hands its judge call the root .env token; a set token wins; no .env is no token and still a verdict; the unsourced control gets none
 verifier/a-judge-usage-limit-is-waited-out  a judge call refused for the account's usage limit (HTTP 429) is made again after a bounded wait in-process: two refusals then a verdict end in the normal recommendation with one block and a wait record visible meanwhile; a stated reset inside the allowance is waited for, one past it holds at once; a zone with no file is not guessed at
-verifier/a-judge-usage-limit-that-never-lifts-ends-in-an-honest-hold  after FORGE_JUDGE_QUOTA_MAX_WAIT the review holds with an env: block that passes blocked_reason_pattern, is decision-first, names the unblock command and no fix, carries a kind (so a card held before does not reach the kernel's triage), and lands blocked on the real kernel; no bound, a "fix it" Reply and a kind-less hold are each seen
-verifier/another-judge-api-failure-is-held-as-before  a 401, a 500 and an answer that is not JSON each ask the judge once, wait for nothing and hold with their old reason byte for byte; a review that waits on every API error is seen
+verifier/a-judge-usage-limit-that-never-lifts-ends-in-an-honest-hold  after FORGE_JUDGE_QUOTA_MAX_WAIT the review holds as env: judge-unavailable, promises automatic recovery and no fix, carries a rotating kind and lands blocked on the real kernel; an unbounded wait, fix-it words and a kind-less hold are each seen
+verifier/another-judge-api-failure-is-held-as-before  a 500 and an answer that is not JSON each ask the judge once, wait for nothing and hold with their old reason byte for byte; a review that waits on every API error is seen
 verifier/the-openai-judge-is-asked-first  a valid Codex verdict routes like Claude, never calls Claude, stamps the pinned model/engine and usage, and passes the read-only one-shot argv without the prompt
 verifier/a-failed-openai-judge-falls-back-to-claude  nonzero, timeout, empty, non-JSON, schema-incomplete and usage-limit Codex failures each emit one bounded diagnostic and use Claude
 verifier/the-judge-order-is-a-knob  the four accepted orders choose the first engine, a non-last Claude 429 falls through without waiting, and an invalid order calls nothing
-verifier/every-judge-failing-is-one-hold-that-names-them  both engines fail once and the substrate hold names both attempts with a rotated block kind
+verifier/every-judge-failing-is-one-hold-that-names-them  both engines fail once and one recoverable hold names both attempts with a rotated block kind
+verifier/judge-unavailable-<scenario>  quota plus auth is a rotating availability hold; a working fallback returns a verdict; content still uses substrate; each rule mutant is caught
 verifier/chunk-is-the-running-card  D19.1 + P24: --chunk is read back off the board (running, this profile's, one running run), not compared with a scrubbed variable; a refusal names no task; the kernel refuses a call aimed at another card
 verifier/the-contract-comes-from-the-card  --contract-from-card: no stdin, the scorer is given the card's body; an empty body is stale-spec (F2: a background launch has no pipe)
 verifier/the-envelope-lands-on-the-real-kernel  P24 (b),(c): a fail lands ready on the recorded implementer, a recommendation blocked/needs_input — each by the tool's own result; sticky without an assign, decision-first; a refused call leaves the card running and its fallback lands
@@ -3877,6 +3878,10 @@ watchdog/install-prints-the-runtime-plist-and-touches-nothing  watchdog-install.
 watchdog/watchdog-scripts-are-executable-and-share-the-state-root  both scripts are 100755 in git and forge_watchdog_root is <state root>/watchdog
 watchdog/token-alive-is-ok-and-throttled  a stub claude answering is_error false is an OK line, asked the verifier's question once per FORGE_WATCHDOG_TOKEN_EVERY with the root .env's token in its environment; the cached verdict and its age between probes; FORGE_WATCHDOG_TOKEN=0 skips; --no-alert asks and writes nothing; the binary named is the one that runs
 watchdog/token-dead-fails-and-alerts-once  is_error true is a FAIL with the reason and the remedy, exit 1 and one alert; asked again at FORGE_WATCHDOG_TOKEN_RETRY and not before; a renewed token gives OK and one recovery message
+watchdog/judge-recovery-<scenario>  scheduled recovery, reset margin, cooldown, cap, current reason and readonly behavior; each rule mutant is caught
+watchdog/judge-refused-token-words  a Claude 403 says the verifier falls back only to Codex; a wording mutant is caught
+watchdog/judge-availability-classification  auth, missing CLI and missing login qualify; content and HTTP 500 do not; auth mutation is caught
+watchdog/judge-stated-reset-is-recorded  Codex stated resets use the shared parser and survive into the hold; a parser mutant is caught
 watchdog/a-usage-limit-is-not-a-dead-token  a Claude HTTP 429 probe is a quoted account-limit WARN, healthy with no alert or dead cache, while a 401 remains FAIL
 watchdog/token-could-not-ask-is-neither  no claude binary, a claude that hangs past the timeout (killed), output that is not JSON and no token line are each a WARN: not OK, not FAIL, no alert, no verdict cached; a FAIL that cannot be re-asked stays a FAIL and a stale OK turns into a WARN
 watchdog/token-never-leaks  a recognisable token in the .env appears in the stub claude's environment and in no argv, alert, log line, bash -x trace, state or cache file, even when the CLI's own error text quotes it
@@ -3903,6 +3908,7 @@ front/run-watch-says-each-new-hold-once-and-agrees-with-status  scripts/run-watc
 front/run-watch-says-the-worker-gave-up  a card the dispatcher blocked after a crash or a timeout says the worker gave up and the error it recorded, never an older reason; a block written after the gave_up wins; forge status and the digest, which share the query, say the same
 front/run-watch-says-each-landing-once  a CHUNK or GATE that turns done is said once with the first line of its result (the merge-watcher's NOT a verified merge included) and its PR; one done before the baseline, and a card that is not a chunk or a gate, are not
 front/run-watch-stall-is-said-once-and-again-after-the-reminder  a run silent at 44 min, said at 46, not again until the 180 min reminder (STILL STALLED); a card with a park record says it waits on a quota and until when; a running card with no open run row counts from its claim, else from first sight
+front/judge-unavailable-words  all three operator surfaces say no judge engine is available and resumes by itself; each surface mutant is caught
 front/a-review-waiting-on-the-usage-limit-is-not-a-stall  a running card with a live judge-wait record: forge status says "waiting for the Claude usage limit, back at <time>" on its line, the digest says it in flight and in "What to do", run-watch says no STALL for it while the record's time is ahead (and does when the record is gone or past); the usage-limit hold is "waiting on you" with its own Do: line (no "fix it") in run-watch, status and the digest
 front/run-watch-not-starting-needs-nothing-running-anywhere  a ready card or one in review with no open run, idle past the limit, is said only when nothing runs on ANY board (its clock starts when nothing runs), once per entry into the status; a card the dispatcher holds says why; a human chunk sent back and a queued card never
 front/run-watch-is-read-only-and-never-silent-about-an-unreadable-board  boards byte-identical and no snapshot left; --dry-run prints and writes nothing and does not consume the event; a corrupt board is named once with exit 0, its old state kept, NOT STARTING held back; a bad argument or knob is exit 2
@@ -12220,7 +12226,8 @@ MAMV
              claude-token-reaches-the-judge-call a-judge-usage-limit-is-waited-out \
              a-judge-usage-limit-that-never-lifts-ends-in-an-honest-hold another-judge-api-failure-is-held-as-before \
              the-openai-judge-is-asked-first a-failed-openai-judge-falls-back-to-claude \
-             the-judge-order-is-a-knob every-judge-failing-is-one-hold-that-names-them; do
+             the-judge-order-is-a-knob every-judge-failing-is-one-hold-that-names-them \
+             judge-unavailable-outage judge-unavailable-fallback judge-unavailable-content judge-unavailable-mixed; do
       skip "$c" "hermes (and its venv python) not installed"
     done
   else
@@ -12627,7 +12634,7 @@ with kbc.connect_closing() as c:
       rc="$(VREVIEW="$program" _vrun "${vjudge_env[@]}" FORGE_JUDGE_ORDER=codex VF_CODEX_MODE=usage)"
       { [ "$rc" = 3 ] && [ "$(_vq_calls)" = 0 ] && jq -e '
           .action == "substrate-block" and .terminate.tool == "kanban_block"
-          and (.reason | contains("codex usage limit") and contains("try again at Nov 16th, 2026 12:42 AM.")
+          and (.reason | contains("codex: usage limit") and contains("try again at Nov 16th, 2026 12:42 AM.")
             and (test("https?://|Reading prompt from stdin") | not))' "$vbin/out.json" >/dev/null 2>&1; } \
         || d="$d codex-event-only-limit-was-not-an-honest-hold(rc=$rc,reason=$(_vo_reason))"
       _vboard
@@ -12671,7 +12678,7 @@ with kbc.connect_closing() as c:
         && _v show "$vP" --json 2>/dev/null | jq -e '[.events[] | select(.kind == "blocked")] | length == 2' >/dev/null 2>&1; } \
         || d="$d all-fail-did-not-land-as-one-new-hold"
       printf '%s' "$reason" | grep -qF 'codex:' || d="$d reason-does-not-name-codex"
-      printf '%s' "$reason" | grep -qF 'claude usage limit (HTTP 429)' || d="$d reason-does-not-name-claude"
+      printf '%s' "$reason" | grep -qF 'claude: usage limit' || d="$d reason-does-not-name-claude"
       printf '%s' "$reason" | grep -qF 'try again at Nov 16th, 2026 12:42 AM.' || d="$d reset-time-missing"
       ! printf '%s' "$reason" | grep -Eq 'https?://|Reading prompt from stdin' || d="$d hold-contains-banner-or-url"
       [ "$oldkind" != "$newkind" ] || d="$d block-kind-did-not-rotate($oldkind/$newkind)"
@@ -12680,15 +12687,52 @@ with kbc.connect_closing() as c:
       printf '%s' "$d"
     }
     vdetail="$(_vo_allfail "$REPO_ROOT/$review")"
-    # The last engine's 429 exits inside judge_quota_hold, so mutate THAT
-    # summary (judge_hold_with_attempts is not reached on this path).
-    _vo_mut 's/^    reason="\$reason; tried: \$JUDGE_ATTEMPT_SUMMARY"$/    : # mutant omitted attempted engines/' || vdetail="$vdetail summary-mutant-setup-failed"
+    _vo_mut 's/JUDGE_UNAVAILABLE_SUMMARY="$JUDGE_UNAVAILABLE_SUMMARY$engine: $unavailable"/: # mutant lost summary/' || vdetail="$vdetail summary-mutant-setup-failed"
     vdetail_mut="$(_vo_allfail "$vjudge_mutants/scripts/prejudge-review.sh")"
-    if [ -z "$vdetail" ] && [ "$vdetail_mut" = " reason-does-not-name-codex reset-time-missing" ]; then
-      ok "every-judge-failing-is-one-hold-that-names-them (the failed Codex plus Claude-429 hold is one decision-first substrate hold, names both engines, matches the blocked-reason vocabulary and rotates its block kind; omission of the attempted-engine summary is caught)"
+    if [ -z "$vdetail" ] && [ -n "$vdetail_mut" ]; then
+      ok "every-judge-failing-is-one-hold-that-names-them (both engine limits make one rotating recoverable hold; dropping the attempt summary is caught)"
     else
-      bad "every-judge-failing-is-one-hold-that-names-them" "an all-engine failure must make one honest hold naming every tried engine —$vdetail$([ -n "$vdetail_mut" ] && printf ' mutant:%s' "$vdetail_mut")"
+      bad "every-judge-failing-is-one-hold-that-names-them" "all-engine failure must name every tried engine —$vdetail mutant:$vdetail_mut"
     fi
+
+    # Availability is a hold only when EVERY failed engine was unavailable.
+    _vo_unavailable_case() { # program, scenario -> detail
+      local program="$1" scenario="$2" rc d=""
+      _vboard
+      case "$scenario" in
+        outage)
+          rc="$(VREVIEW="$program" _vrun "${vjudge_env[@]}" FORGE_JUDGE_ORDER="codex claude" VF_CODEX_MODE=usage VF_JUDGE_FAILS=always VF_JUDGE_STATUS=403 FORGE_JUDGE_QUOTA_MAX_WAIT=0)"
+          jq -e '.reason | startswith("env: judge-unavailable") and contains("codex: usage limit") and contains("claude: 403 auth refused")' "$vbin/out.json" >/dev/null 2>&1 || d="$d missing-canonical-outage"
+          jq -e '.terminate.args.kind == "needs_input"' "$vbin/out.json" >/dev/null 2>&1 || d="$d did-not-use-hold-call"
+          [ "$rc" = 3 ] && [ "$(_vst "$vP" | cut -d/ -f1)" = blocked ] || d="$d not-held";;
+        fallback)
+          rc="$(VREVIEW="$program" _vrun "${vjudge_env[@]}" FORGE_JUDGE_ORDER="claude codex" VF_JUDGE_FAILS=always VF_JUDGE_STATUS=403 VF_CODEX_MODE=valid)"
+          [ "$rc" = 4 ] && jq -e '.action == "recommend" and .metadata.judge_engine == "codex"' "$vbin/out.json" >/dev/null 2>&1 || d="$d no-codex-verdict";;
+        mixed)
+          rc="$(VREVIEW="$program" _vrun "${vjudge_env[@]}" FORGE_JUDGE_ORDER="codex claude" VF_CODEX_MODE=not-json VF_JUDGE_FAILS=always VF_JUDGE_STATUS=403)"
+          [ "$rc" = 3 ] && jq -e '(.reason | startswith("env: judge-envelope")) and (.terminate.args | has("kind") | not)' "$vbin/out.json" >/dev/null 2>&1 || d="$d mixed-failure-lost-its-substrate-path";;
+        content)
+          rc="$(VREVIEW="$program" _vrun "${vjudge_env[@]}" FORGE_JUDGE_ORDER="codex claude" VF_CODEX_MODE=not-json VF_JUDGE_FAILS=always VF_JUDGE_RAW='not JSON')"
+          [ "$rc" = 3 ] && jq -e '.action == "substrate-block" and (.reason | startswith("other: judge-envelope")) and (.terminate.args | has("kind") | not)' "$vbin/out.json" >/dev/null 2>&1 || d="$d content-was-treated-as-availability";;
+      esac
+      printf '%s' "$d"
+    }
+    local unavailable_case unavailable_mut
+    for unavailable_case in outage fallback content mixed; do
+      case "$unavailable_case" in
+        outage) unavailable_mut='s/\[ "$JUDGE_CONTENT_FAILURE" = 0 \]/[ "$JUDGE_CONTENT_FAILURE" = 999 ]/' ;;
+        fallback) unavailable_mut='s/if judge_codex; then/if false; then/' ;;
+        content|mixed) unavailable_mut='s/JUDGE_CONTENT_FAILURE=1/JUDGE_CONTENT_FAILURE=0/' ;;
+      esac
+      vdetail="$(_vo_unavailable_case "$REPO_ROOT/$review" "$unavailable_case")"
+      _vo_mut "$unavailable_mut" || vdetail="$vdetail mutant-missed"
+      vdetail_mut="$(_vo_unavailable_case "$vjudge_mutants/scripts/prejudge-review.sh" "$unavailable_case")"
+      if [ -z "$vdetail" ] && [ -n "$vdetail_mut" ]; then
+        ok "judge-unavailable-$unavailable_case (real kernel outcome; its rule mutation is caught)"
+      else
+        bad "judge-unavailable-$unavailable_case" "baseline:$vdetail mutant:$vdetail_mut"
+      fi
+    done
 
     # =========================================================================
     # P24 (epic S6d). The verifier's terminal is FENCED: Hermes refuses every
@@ -12839,7 +12883,7 @@ VLOGH
       # one past the allowance: it does not sit on the host's one slot, it holds at once and says when it lifts
       _vboard; : > "$vbin/claude.log"
       rc="$(VREVIEW="$1" _vrun VF_JUDGE_FAILS=always "VF_JUDGE_TEXT=You've hit your 5-hour limit · resets 1:20pm (UTC)" FORGE_JUDGE_QUOTA_NOW=11:00:00 FORGE_JUDGE_QUOTA_MAX_WAIT=5)"
-      { [ "$rc" = 3 ] && [ "$(_vq_calls)" = 1 ] && jq -e '.reason | startswith("env: claude usage limit (HTTP 429) — the judge did not run; the limit lifts at 1:20pm (UTC), later than the 5 s this review may wait")' \
+      { [ "$rc" = 3 ] && [ "$(_vq_calls)" = 1 ] && jq -e '.reason | startswith("env: judge-unavailable") and contains("the limit lifts at 1:20pm (UTC), later than the 5 s this review may wait")' \
           "$vbin/out.json" >/dev/null 2>&1; } \
         || d="$d a-reset-past-the-allowance-was-waited-for-or-not-said(rc=$rc,calls=$(_vq_calls),$(jq -r '.reason' "$vbin/out.json" 2>/dev/null | head -1 | head -c 140))"
       # a zone this host has no file for is not guessed at: the backoff is used
@@ -12852,7 +12896,7 @@ VLOGH
       _vboard; : > "$vbin/claude.log"
       rc="$(VREVIEW="$1" _vrun VF_JUDGE_FAILS=always "VF_JUDGE_TEXT=You've hit your weekly limit · resets Nov 18 at 6pm (Europe/Copenhagen)" \
             FORGE_JUDGE_QUOTA_STEP=0.05 FORGE_JUDGE_QUOTA_MAX_WAIT=5)"
-      { [ "$rc" = 3 ] && [ "$(_vq_calls)" = 1 ] && jq -e '.reason | startswith("env: claude usage limit (HTTP 429) — the judge did not run; the limit lifts Nov 18 at 6pm (Europe/Copenhagen), a date this review does not wait for")' \
+      { [ "$rc" = 3 ] && [ "$(_vq_calls)" = 1 ] && jq -e '.reason | startswith("env: judge-unavailable") and contains("the limit lifts Nov 18 at 6pm (Europe/Copenhagen), a date this review does not wait for")' \
           "$vbin/out.json" >/dev/null 2>&1; } \
         || d="$d a-reset-named-by-date-was-waited-for(rc=$rc,calls=$(_vq_calls),$(jq -r '.reason' "$vbin/out.json" 2>/dev/null | head -1 | head -c 140))"
       printf '%s' "$d"
@@ -12865,13 +12909,12 @@ VLOGH
       { [ "$rc" = 3 ] && jq -e '.action == "substrate-block" and .terminate.tool == "kanban_block"' "$vbin/out.json" >/dev/null 2>&1; } \
         || d="$d a-limit-that-never-lifts-did-not-end-in-a-substrate-hold(rc=$rc)"
       [ "$(_vq_calls)" = 11 ] || d="$d the-wait-was-not-bounded(asked-$(_vq_calls)-times-want-11)"
-      printf '%s' "$reason" | head -1 | grep -qxF 'env: claude usage limit (HTTP 429) — the judge could not run for 1 s' \
+      printf '%s' "$reason" | head -1 | grep -qF 'the judge could not run for 1 s' \
         || d="$d the-first-line-is-wrong($(printf '%s' "$reason" | head -1 | head -c 120))"
       jq -e --arg p "$vq_pat" '.reason | test($p)' "$vbin/out.json" >/dev/null 2>&1 || d="$d the-reason-fails-blocked_reason_pattern"
-      printf '%s' "$reason" | grep -qF 'Decision needed: wait for the limit to reset, then unblock the card' || d="$d no-decision"
-      printf '%s' "$reason" | grep -qxF "Reply: \`hermes kanban --board vlab unblock $vP\` once the limit has reset" || d="$d the-reply-is-not-the-unblock-command"
+      printf '%s' "$reason" | grep -qF 'env: judge-unavailable' || d="$d no-canonical-hold"
+      printf '%s' "$reason" | grep -qF 'resumes by itself when one returns' || d="$d no-auto-resume-words"
       ! printf '%s' "$reason" | grep -qi 'fix' || d="$d the-reason-tells-the-operator-to-fix-something"
-      printf '%s' "$reason" | grep -qF 'nothing was found wrong with it' || d="$d it-does-not-say-nothing-was-found-wrong"
       jq -e '.terminate.args.kind == "needs_input" or .terminate.args.kind == "capability"' "$vbin/out.json" >/dev/null 2>&1 \
         || d="$d the-block-carries-no-kind"
       [ "$(_vst "$vP" | cut -d/ -f1)" = blocked ] || d="$d the-card-did-not-land-blocked($(_vst "$vP"))"
@@ -12881,7 +12924,7 @@ VLOGH
     _vq_kind() {   # $1 = the review program -> what is wrong with a usage-limit hold on a card that was held before
       local d="" rc
       _vboard; : > "$vbin/claude.log"
-      rc="$(VREVIEW="$1" _vrun VF_JUDGE_FAILS=always VF_JUDGE_STATUS=401)"        # an earlier hold, with no kind (today's)
+      rc="$(VREVIEW="$1" _vrun VF_JUDGE_FAILS=always VF_JUDGE_STATUS=500)"        # an earlier hold, with no kind (today's)
       { [ "$rc" = 3 ] && [ "$(_vst "$vP" | cut -d/ -f1)" = blocked ]; } || d="$d the-earlier-hold-did-not-land(rc=$rc,$(_vst "$vP"))"
       _v unblock "$vP" >/dev/null 2>&1
       [ "$(_vst "$vP" | cut -d/ -f1)" = review ] || d="$d unblock-did-not-return-the-card-to-review($(_vst "$vP"))"
@@ -12893,8 +12936,7 @@ VLOGH
     }
     _vq_other() {   # $1 = the review program -> what is wrong with the failures that are NOT a usage limit
       local d="" rc spec extra want
-      for spec in "401|VF_JUDGE_STATUS=401|env: judge-envelope — claude -p reported an API failure before returning a verdict (is_error=true, api_error_status=401)" \
-                  "500|VF_JUDGE_STATUS=500|env: judge-envelope — claude -p reported an API failure before returning a verdict (is_error=true, api_error_status=500)" \
+      for spec in "500|VF_JUDGE_STATUS=500|env: judge-envelope — claude -p reported an API failure before returning a verdict (is_error=true, api_error_status=500)" \
                   "not-json|VF_JUDGE_RAW=Error: not json|other: judge-envelope — claude -p returned no structured verdict"; do
         extra="${spec#*|}"; want="${extra#*|}"; extra="${extra%%|*}"
         _vboard; : > "$vbin/claude.log"
@@ -12929,9 +12971,9 @@ VLOGH
       _vq_mut prejudge-review.sh 's/exit !(r <= 0)/exit !(r < -1)/' || vq_notmoved="$vq_notmoved unbounded"
       [ -n "$(_vq_holds "$vqm/prejudge-review.sh")" ] || vq_red="$vq_red unbounded-stayed-green"
       cp -p "$REPO_ROOT/scripts/prejudge-review.sh" "$vqm/prejudge-review.sh"
-      _vq_mut decision-message.sh 's/ once the limit has reset"$/ — fix it, then unblock"/' || vq_notmoved="$vq_notmoved fix-it"
+      _vq_mut prejudge-review.sh 's/resumes by itself when one returns/fix it then unblock/' || vq_notmoved="$vq_notmoved fix-it"
       [ -n "$(_vq_holds "$vqm/prejudge-review.sh")" ] || vq_red="$vq_red fix-it-stayed-green"
-      cp -p "$REPO_ROOT/scripts/decision-message.sh" "$vqm/decision-message.sh"
+      cp -p "$REPO_ROOT/scripts/prejudge-review.sh" "$vqm/prejudge-review.sh"
     fi
     vdetail="$vdetail$(_vq_kind "$REPO_ROOT/$review")"
     if [ -z "$vdetail" ]; then
@@ -12942,7 +12984,7 @@ VLOGH
       cp -p "$REPO_ROOT/scripts/forge-state.sh" "$vqm/forge-state.sh"
     fi
     [ -z "$vdetail$vq_red" ] \
-      && ok "a-judge-usage-limit-that-never-lifts-ends-in-an-honest-hold (the judge is asked 11 times in a 1 s allowance and no more; the hold is an env: block that passes blocked_reason_pattern, is decision-first, says nothing was found wrong, names the unblock command and no fix, carries a kind, lands blocked on the real kernel, and so does one on a card that was held before with no kind; a wait with no bound, a Reply that says fix it and a hold with no kind are each seen)" \
+      && ok "a-judge-usage-limit-that-never-lifts-ends-in-an-honest-hold (the judge is asked 11 times in a 1 s allowance and no more; the hold is an env: block that passes blocked_reason_pattern, is a canonical judge-unavailable hold, promises automatic recovery and no fix, carries a kind, lands blocked on the real kernel, and so does one on a card that was held before with no kind; a wait with no bound, a reason that says fix it and a hold with no kind are each seen)" \
       || bad "a-judge-usage-limit-that-never-lifts-ends-in-an-honest-hold" \
           "when the allowance is spent the review must hold with a reason that says what is true, and the hold must not be the kernel's second same-kind block —$vdetail$vq_red"
 
@@ -12952,13 +12994,13 @@ VLOGH
     _vq_fault() {   # $1 = the review program -> what is wrong with two fault blocks on one card
       local d="" rc
       _vboard; : > "$vbin/claude.log"
-      rc="$(VREVIEW="$1" _vrun VF_JUDGE_FAILS=always VF_JUDGE_STATUS=401)"
+      rc="$(VREVIEW="$1" _vrun VF_JUDGE_FAILS=always VF_JUDGE_STATUS=500)"
       { [ "$rc" = 3 ] && [ "$(_vst "$vP" | cut -d/ -f1)" = blocked ] \
         && jq -e '.terminate.tool == "kanban_block" and (.terminate.args | has("kind") | not)' "$vbin/out.json" >/dev/null 2>&1; } \
         || d="$d the-first-fault-block-is-not-what-it-was(rc=$rc,$(_vst "$vP"),kind=$(jq -r '.terminate.args.kind // "none"' "$vbin/out.json" 2>/dev/null))"
       _v unblock "$vP" >/dev/null 2>&1
       rm -f "$vbin/claude.n"
-      rc="$(VREVIEW="$1" _vrun VF_JUDGE_FAILS=always VF_JUDGE_STATUS=401)"
+      rc="$(VREVIEW="$1" _vrun VF_JUDGE_FAILS=always VF_JUDGE_STATUS=500)"
       { [ "$rc" = 3 ] && [ "$(_vst "$vP" | cut -d/ -f1)" = blocked ] \
         && [ "$(jq -r '.terminate.args.kind // "none"' "$vbin/out.json" 2>/dev/null)" = needs_input ]; } \
         || d="$d the-second-fault-block-landed-$(_vst "$vP" | cut -d/ -f1)(rc=$rc,kind=$(jq -r '.terminate.args.kind // "none"' "$vbin/out.json" 2>/dev/null))"
@@ -12971,7 +13013,7 @@ VLOGH
       cp -p "$REPO_ROOT/scripts/prejudge-review.sh" "$vqm/prejudge-review.sh"
     fi
     [ -z "$vdetail$vq_red" ] \
-      && ok "a-second-fault-block-is-never-triage (a judge call refused with 401 blocks the card with no kind, as before; unblocked and refused again, the block names needs_input and lands blocked on the real kernel; with term_block's default removed the second lands in triage and is seen)" \
+      && ok "a-second-fault-block-is-never-triage (a judge call refused with 500 blocks the card with no kind, as before; unblocked and refused again, the block names needs_input and lands blocked on the real kernel; with term_block's default removed the second lands in triage and is seen)" \
       || bad "a-second-fault-block-is-never-triage" \
           "a fault after an earlier hold must be a block the operator can unblock, not triage —$vdetail$vq_red"
 
@@ -12982,7 +13024,7 @@ VLOGH
       cp -p "$REPO_ROOT/scripts/prejudge-review.sh" "$vqm/prejudge-review.sh"
     fi
     [ -z "$vdetail$vq_red" ] \
-      && ok "another-judge-api-failure-is-held-as-before (a 401, a 500 and an answer that is not JSON each ask the judge once, wait for nothing, leave no wait record and hold with exactly the reason they had; a review that waits on any API error is seen)" \
+      && ok "another-judge-api-failure-is-held-as-before (a 500 and an answer that is not JSON each ask the judge once, wait for nothing, leave no wait record and hold with exactly the reason they had; a review that waits on any API error is seen)" \
       || bad "another-judge-api-failure-is-held-as-before" \
           "only HTTP 429 is a usage limit; every other failure of the judge call keeps its hold and its reason —$vdetail$vq_red"
     [ -z "$vq_notmoved" ] || bad "judge-usage-limit-mutants-moved" "a mutation changed nothing in${vq_notmoved} — the text it aimed at moved, so the cases above prove nothing (F65)"
@@ -24011,6 +24053,7 @@ echo "$$" > "$d/cl.$n.pid"
 pwd > "$d/cl.$n.cwd"
 case "$(cat "$d/claude.mode" 2>/dev/null || echo alive)" in
   alive) printf '{"type":"result","subtype":"success","is_error":false,"result":"OK","session_id":"s"}\n';;
+  refused) printf '{"type":"result","is_error":true,"api_error_status":403,"result":"Your organization has disabled Claude subscription access"}\n'; exit 1;;
   dead) printf '{"type":"result","subtype":"success","is_error":true,"api_error_status":401,"result":"Failed to authenticate. API Error: 401 OAuth session expired and could not be refreshed"}\n'; exit 1;;
   quota) printf '{"type":"result","subtype":"success","is_error":true,"api_error_status":429,"result":"You have hit the account usage limit; resets Nov 18 at 6pm (Europe/Copenhagen)"}\n'; exit 1;;
   deadecho) printf '{"type":"result","is_error":true,"api_error_status":401,"result":"Invalid bearer token %s (and sk-ant-oat01-LEAKTEST9999)"}\n' "$CLAUDE_CODE_OAUTH_TOKEN"; exit 1;;
@@ -24335,6 +24378,190 @@ WD_CFGS
     ok "a-usage-limit-is-not-a-dead-token (HTTP 429 is a quoted WARN with reset text, healthy/no-alert/heartbeat, and a non-dead cache; HTTP 401 remains FAIL; the dead-cache mutation is caught)"
   else
     bad "a-usage-limit-is-not-a-dead-token" "a Claude usage limit is account state, not token death —$d"
+  fi
+
+  # The scheduled watchdog resumes only CURRENT availability holds, through the
+  # same CLI as the operator. Fixtures mutate only their own snapshot source.
+  _wd_judge_world() {
+    _wd_token_world "$1"
+    mkdir -p "$W/hermes/kanban/boards/judges"
+    sqlite3 "$W/hermes/kanban/boards/judges/kanban.db" < "$REPO_ROOT/scripts/fixtures/digest-board.sql" >/dev/null
+    sqlite3 "$W/hermes/kanban/boards/judges/kanban.db" 'DELETE FROM tasks; DELETE FROM task_events;'
+    cat > "$W/bin/hermes" <<'WD_UNBLOCK'
+#!/bin/sh
+printf '%s\n' "$*" >> "$WD_STUB_DIR/unblock.calls"
+[ "$1 $2 $3 $4 $5" = 'kanban --board judges unblock t_judge' ] || exit 2
+WD_UNBLOCK
+    cat > "$W/bin/codex" <<'WD_CODEX_LOGIN'
+#!/bin/sh
+[ "$*" = 'login status' ] || exit 99
+[ "$(cat "$WD_STUB_DIR/codex.login" 2>/dev/null)" = ok ]
+WD_CODEX_LOGIN
+    chmod +x "$W/bin/hermes" "$W/bin/codex"
+    WD_X="FORGE_WATCHDOG_TICK_MAX_MIN=2000 FORGE_WATCHDOG_TOKEN_RETRY=0 FORGE_WATCHDOG_TOKEN_EVERY=0 PATH=$W/bin:$PATH FORGE_CODEX_BIN=$W/bin/codex CODEX_HOME=$W/codex-home"
+    echo refused > "$W/stub/claude.mode"
+    _wd_judge_hold 'env: judge-unavailable — no judge engine available (codex: usage limit; claude: 403 auth refused) — resumes by itself when one returns'
+  }
+  _wd_judge_hold() {
+    sqlite3 "$W/hermes/kanban/boards/judges/kanban.db" "INSERT OR REPLACE INTO tasks(id,title,assignee,status,created_at) VALUES ('t_judge','CHUNK-1: judge','forge-verifier','blocked',$NOW); INSERT INTO task_events(task_id,kind,payload,created_at) VALUES ('t_judge','blocked',json_object('reason','$1'),$NOW);"
+  }
+  _wd_unblocks() {
+    if [ -f "$W/stub/unblock.calls" ]; then wc -l < "$W/stub/unblock.calls" | tr -d ' '; else echo 0; fi
+  }
+  _wd_judge_case() { # resume|cooldown|cap|reset|current|readonly -> detail
+    local scenario="$1" d="" starting
+    _wd_judge_world "judges-$scenario"
+    starting="$NOW"
+    case "$scenario" in
+      resume)
+        _wd_run
+        [ "$(_wd_unblocks)" = 0 ] || d="$d resumed-with-no-engine"
+        printf '%s' "$wdout" | grep -qF 'the verifier falls back only to Codex now' || d="$d missing-token-words"
+        echo alive > "$W/stub/claude.mode"; NOW=$((starting + 600)); _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d did-not-resume-on-return"
+        NOW=$((starting + 1200)); _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d resumed-again-too-soon";;
+      cooldown|cap)
+        echo alive > "$W/stub/claude.mode"; _wd_run
+        NOW=$((starting + 600)); _wd_judge_hold 'env: judge-unavailable — claude: still refused'; _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d cooldown-ignored"
+        NOW=$((starting + 1800)); _wd_run
+        [ "$(_wd_unblocks)" = 2 ] || d="$d did-not-resume-at-30m"
+        if [ "$scenario" = cap ]; then
+          NOW=$((starting + 3600)); _wd_judge_hold 'env: judge-unavailable — claude: still refused'; _wd_run
+          NOW=$((starting + 5400)); _wd_judge_hold 'env: judge-unavailable — claude: still refused'; _wd_run
+          [ "$(_wd_unblocks)" = 3 ] || d="$d cap-ignored"
+          printf '%s' "$wdout" | grep -qF 'needs the operator' || d="$d cap-not-reported"
+          # A successful verdict between ticks ends this outage sequence.
+          NOW=$((starting + 7200)); _wd_judge_hold 'merge-pending: approved'
+          _wd_judge_hold 'env: judge-unavailable — claude: a new outage'; _wd_run
+          [ "$(_wd_unblocks)" = 4 ] || d="$d cap-did-not-reset-after-verdict"
+        else
+          NOW=$((starting + 2400)); _wd_judge_hold 'merge-pending: approved'
+          _wd_judge_hold 'env: judge-unavailable — claude: new outage'; _wd_run
+          [ "$(_wd_unblocks)" = 2 ] || d="$d cooldown-reset-by-a-new-outage"
+        fi;;
+      reset)
+        _wd_judge_hold "env: judge-unavailable — codex: usage limit [codex-reset-at=$((starting - 59))]; claude: 403 auth refused"
+        _wd_run; [ "$(_wd_unblocks)" = 0 ] || d="$d reset-margin-ignored"
+        NOW=$((starting + 1)); _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d codex-reset-not-used";;
+      codex-login)
+        _wd_judge_hold 'env: judge-unavailable — codex: not logged in; claude: 403 auth refused'
+        _wd_run; [ "$(_wd_unblocks)" = 0 ] || d="$d resumed-without-codex-login"
+        echo ok > "$W/stub/codex.login"; NOW=$((starting + 600)); _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d codex-login-return-not-used";;
+      codex-auth)
+        mkdir -p "$W/codex-home"; echo '{}' > "$W/codex-home/auth.json"
+        python3 - "$W/codex-home/auth.json" "$starting" <<'PY_AUTH_OLD'
+import os, sys
+os.utime(sys.argv[1], (int(sys.argv[2])-1, int(sys.argv[2])-1))
+PY_AUTH_OLD
+        echo ok > "$W/stub/codex.login"
+        _wd_judge_hold 'env: judge-unavailable — codex: 401 auth refused; claude: 403 auth refused'
+        _wd_run; [ "$(_wd_unblocks)" = 0 ] || d="$d stale-codex-credentials-trusted"
+        NOW=$((starting + 600))
+        python3 - "$W/codex-home/auth.json" "$NOW" <<'PY_AUTH_NEW'
+import os, sys
+os.utime(sys.argv[1], (int(sys.argv[2]), int(sys.argv[2])))
+PY_AUTH_NEW
+        _wd_run; [ "$(_wd_unblocks)" = 1 ] || d="$d renewed-codex-credentials-not-used";;
+      stale-token)
+        echo alive > "$W/stub/claude.mode"
+        WD_X="$WD_X FORGE_WATCHDOG_TOKEN_EVERY=21600"
+        sqlite3 "$W/hermes/kanban/boards/judges/kanban.db" "UPDATE tasks SET status='review';"
+        _wd_run
+        NOW=$((starting + 600)); _wd_judge_hold 'env: judge-unavailable — claude: 403 auth refused'; _wd_run
+        [ "$(_wd_unblocks)" = 0 ] || d="$d trusted-a-token-probe-from-before-the-refusal"
+        NOW=$((starting + 21600)); _wd_run
+        [ "$(_wd_unblocks)" = 1 ] || d="$d fresh-token-probe-not-used";;
+      current)
+        echo alive > "$W/stub/claude.mode"
+        _wd_judge_hold 'env: another hold'; _wd_run
+        [ "$(_wd_unblocks)" = 0 ] || d="$d resumed-an-old-reason";;
+      readonly)
+        echo alive > "$W/stub/claude.mode"; _wd_run --no-alert
+        _wd_run --dry-run
+        [ "$(_wd_unblocks)" = 0 ] && [ ! -e "$W/state/judge-resumes" ] || d="$d readonly-wrote";;
+    esac
+    printf '%s' "$d"
+  }
+  local wj_case wj_mut wj_base wj_red wj_saved="$wds" wj_tree="$TMPROOT/watchdog-judge-mutants"
+  for wj_case in resume cooldown cap reset current readonly stale-token codex-login codex-auth; do
+    wj_base="$(_wd_judge_case "$wj_case")"
+    rm -rf "$wj_tree"; mkdir -p "$wj_tree"; cp -R "$wds/." "$wj_tree/"
+    case "$wj_case" in
+      resume) wj_mut='s/if not (claude_returned or codex_ok):/if False:/' ;;
+      cooldown) wj_mut='s/now - record\["last"\] < 1800/now - record["last"] < 0/' ;;
+      cap) wj_mut='s/record\["count"\] >= 3/record["count"] >= 300/' ;;
+      reset) wj_mut='s/max(resets) + 60/max(resets) + 600/' ;;
+      codex-auth) wj_mut='s/auth.stat().st_mtime > event_times\[eid\]/True/' ;;
+      codex-login) wj_mut='s/if login_required:/if False:/' ;;
+      stale-token) wj_mut='s/and claude_at >= event_times\[eid\]/and True/' ;;
+      current) wj_mut='s/eid, reason = holds\[-1\]/eid, reason = holds[0]/' ;;
+      readonly) wj_mut='s/if \[ "$READONLY" = 0 \]; then/if true; then/' ;;
+    esac
+    if [ "$wj_case" = readonly ]; then f=watchdog.sh; else f=judge-resume.py; fi
+    sed "$wj_mut" "$wds/$f" > "$wj_tree/$f"
+    if cmp -s "$wds/$f" "$wj_tree/$f"; then wj_base="$wj_base mutant-missed"; fi
+    wds="$wj_tree"; wj_red="$(_wd_judge_case "$wj_case")"; wds="$wj_saved"
+    if [ -z "$wj_base" ] && [ -n "$wj_red" ]; then
+      ok "judge-recovery-$wj_case (watchdog tick and operator CLI; rule mutation is caught)"
+    else
+      bad "judge-recovery-$wj_case" "baseline:$wj_base mutant:$wj_red"
+    fi
+  done
+
+  d=""; _wd_judge_world judge-token-words; _wd_run --no-alert
+  printf '%s' "$wdout" | grep -qF 'the verifier falls back only to Codex now' || d="$d missing-token-words"
+  rm -rf "$wj_tree"; mkdir -p "$wj_tree"; cp -R "$wds/." "$wj_tree/"
+  sed 's/the verifier falls back only to Codex now/the verifier is refused/' "$wds/watchdog.sh" > "$wj_tree/watchdog.sh"
+  cmp -s "$wds/watchdog.sh" "$wj_tree/watchdog.sh" && d="$d mutant-missed"
+  wds="$wj_tree"; _wd_run --no-alert; wds="$wj_saved"
+  if [ -z "$d" ] && ! printf '%s' "$wdout" | grep -qF 'the verifier falls back only to Codex now'; then
+    ok "judge-refused-token-words (Claude 403 names the remaining engine; wording mutation is caught)"
+  else
+    bad "judge-refused-token-words" "$d wording-mutant-stayed-green"
+  fi
+
+  local reset_reason reset_mut expected_reset
+  expected_reset="$(TZ=UTC python3 -c 'import datetime; print(int(datetime.datetime(2026,11,16,0,42,tzinfo=datetime.timezone.utc).timestamp()))')"
+  reset_reason="$(printf '%s' 'try again at Nov 16th, 2026 12:42 AM.' | TZ=UTC python3 "$wds/judge-availability.py" codex 1)"
+  sed 's/reset = quota.parse_stated_reset(message, int(now or time.time()))/reset = None/' "$wds/judge-availability.py" > "$wj_tree/judge-availability.py"
+  d=""
+  cmp -s "$wds/judge-availability.py" "$wj_tree/judge-availability.py" && d="$d mutant-missed"
+  reset_mut="$(printf '%s' 'try again at Nov 16th, 2026 12:42 AM.' | TZ=UTC python3 "$wj_tree/judge-availability.py" codex 1)"
+  if [ -z "$d" ] && printf '%s' "$reset_reason" | grep -qF "[codex-reset-at=$expected_reset]" \
+     && ! printf '%s' "$reset_mut" | grep -qF "[codex-reset-at=$expected_reset]"; then
+    ok "judge-stated-reset-is-recorded (shared quota parser; omitted epoch mutation is caught)"
+  else
+    bad "judge-stated-reset-is-recorded" "$d expected=$expected_reset actual=$reset_reason mutant=$reset_mut"
+  fi
+
+  _wd_classification() {
+    python3 - "$1" <<'PY_AVAIL'
+import importlib.util
+import sys
+spec = importlib.util.spec_from_file_location("availability", sys.argv[1])
+a = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(a)
+assert a.failure("claude", '{"api_error_status":403,"is_error":true}') == "403 auth refused"
+assert a.failure("codex", "HTTP 401 Unauthorized") == "401 auth refused"
+assert a.failure("codex", "codex binary 'codex' is not on PATH") == "CLI missing"
+assert a.failure("claude", "Please run /login") == "not logged in"
+assert a.failure("codex", "Not logged in") == "not logged in"
+assert a.failure("codex", "Invalid schema for response_format") == ""
+assert a.failure("claude", '{"api_error_status":500,"is_error":true}') == ""
+PY_AVAIL
+  }
+  d=""
+  _wd_classification "$wds/judge-availability.py" 2>"$W/classification.err" || d="$d classification-failed"
+  sed 's/return f"{status} auth refused"/return ""/' "$wds/judge-availability.py" > "$wj_tree/judge-availability.py"
+  cmp -s "$wds/judge-availability.py" "$wj_tree/judge-availability.py" && d="$d mutant-missed"
+  if [ -z "$d" ] && ! _wd_classification "$wj_tree/judge-availability.py" 2>"$W/classification-mutant.err"; then
+    ok "judge-availability-classification (auth, CLI and login failures qualify; content and 500 do not; auth mutation is caught)"
+  else
+    bad "judge-availability-classification" "$d auth-mutant-stayed-green"
   fi
 
   # could not ask is neither OK nor FAIL, alerts nothing, caches no verdict, and moves health in neither direction
@@ -25071,6 +25298,41 @@ SQL
   fi
   [ -z "$d" ] && ok "a-review-waiting-on-the-usage-limit-is-not-a-stall (a running review with a live judge-wait record: forge status says \"waiting for the Claude usage limit, back at <time>\" on its line, the digest says it in flight and, with nothing else to do, in \"What to do\", and run-watch says no STALL at 46 min; a record whose time has passed says nothing, and with no record the same run is a STALL; the held review is WAITING ON YOU with a Do: that names the unblock command and no fix, and status and the digest word it the same; run-watch with its suppression removed is seen)" \
     || bad "a-review-waiting-on-the-usage-limit-is-not-a-stall" "a review asleep on the usage limit is moving on its own, and its hold is the operator's with no fix to make —$d :: $(printf '%s' "$jw_o1" | head -6 | tr '\n' '|')"
+
+  # The same complete sentence reaches all three operator surfaces, including
+  # the recovery promise at its END (status used to truncate reasons at 100).
+  _fr_judge_words() { # scripts tree -> detail
+    local scripts="$1" d="" output message='no judge engine available (codex: usage limit, resets 14:30; claude: 403 auth refused) — resumes by itself when one returns'
+    _rw_world
+    _rw_board judgewords <<SQL
+INSERT INTO tasks(id,title,assignee,status,created_at) VALUES ('t_judge','CHUNK-1: judge','forge-verifier','blocked',$t0);
+INSERT INTO task_events(task_id,kind,payload,created_at) VALUES ('t_judge','blocked',json_object('reason','env: judge-unavailable — $message'),$t0);
+SQL
+    output="$(RW_BIN="$scripts/run-watch.sh" _rw "$t0" 2>"$root/err")"
+    _fr_want "$output" "$message"
+    _fr_want "$output" 'RECOVERING: t_judge'
+    _fr_not "$output" 'WAITING ON YOU'
+    _fr_not "$output" 'Do:'
+    output="$(FR_BIN="$scripts/forge.sh" FR_X="HERMES_HOME=$RH" _fr status judgewords 2>"$root/err")"
+    _fr_want "$output" "$message"
+    output="$(env -u HERMES_KANBAN_HOME HOME="$root/home" HERMES_HOME="$RH" FORGE_STATE_ROOT="$S" TZ=UTC "$scripts/digest.sh" --board judgewords --day "$(date -u +%Y-%m-%d)" 2>"$root/err")"
+    _fr_want "$output" "$message"
+    _fr_not "$output" 'fix the cause'
+    _fr_not "$output" 'then unblock'
+    printf '%s' "$d"
+  }
+  local ju_words ju_red ju_file ju_tree="$root/ju-words-mutant"
+  ju_words="$(_fr_judge_words "$fs")"
+  for ju_file in run-watch.sh forge.sh digest.sh; do
+    rm -rf "$ju_tree"; mkdir -p "$ju_tree"; cp -R "$fs/." "$ju_tree/"
+    # Remove ONLY the availability-specific rendering; ordinary holds still work.
+    sed 's/env: judge-unavailable/env: mutant-unavailable/g' "$fs/$ju_file" > "$ju_tree/$ju_file"
+    cmp -s "$fs/$ju_file" "$ju_tree/$ju_file" && ju_words="$ju_words $ju_file-mutant-missed"
+    ju_red="$(_fr_judge_words "$ju_tree")"
+    [ -n "$ju_red" ] || ju_words="$ju_words $ju_file-mutant-stayed-green"
+  done
+  [ -z "$ju_words" ] && ok "judge-unavailable-words (status, digest and run-watch promise recovery without a fix/unblock instruction; each surface mutation is caught)" \
+    || bad "judge-unavailable-words" "$ju_words"
 
   # --- run-watch 5. NOT STARTING needs nothing running on ANY board, its clock starts when nothing runs, and a held card says why ---
   _rw_world

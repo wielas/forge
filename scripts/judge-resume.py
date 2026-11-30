@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Watchdog recovery for judge holds. Snapshots in, Hermes CLI writes only."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+
+PREFIX = "env: judge-unavailable"
+
+
+def save(path, data):
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w") as stream:
+        json.dump(data, stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+    tmp.replace(path)
+
+
+def recover(boards, state, now, claude_ok, claude_at):
+    state.mkdir(parents=True, exist_ok=True)
+    lock = (state / "lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        print("warn judge recovery already running")
+        return
+    try:
+        path = state / "cards.json"
+        try:
+            records = json.loads(path.read_text())
+            if not isinstance(records, dict):
+                raise ValueError("not an object")
+            for record in records.values():
+                if (not isinstance(record, dict) or
+                        any(type(record.get(k)) is not int or record[k] < 0
+                            for k in ("count", "last", "since"))):
+                    raise ValueError("invalid resume record")
+        except FileNotFoundError:
+            records = {}
+        except (ValueError, OSError):
+            print("operator judge recovery state unreadable; repair judge-resumes/cards.json")
+            return
+        codex_login = None
+        for db in sorted(boards.glob("*/kanban.db")):
+            board = db.parent.name
+            if board.startswith("_") or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", board):
+                continue
+            with tempfile.TemporaryDirectory(prefix="forge-judge-resume-") as scratch:
+                snap = subprocess.run([str(Path(__file__).with_name("board-snapshot.sh")),
+                                       str(db), scratch], capture_output=True, text=True)
+                if snap.returncode or not snap.stdout.strip():
+                    print(f"warn {board}: judge recovery could not snapshot board")
+                    continue
+                with sqlite3.connect(snap.stdout.strip()) as conn:
+                    tasks = conn.execute("SELECT id, status FROM tasks").fetchall()
+                    events = conn.execute("SELECT id, task_id, kind, payload, created_at FROM task_events "
+                                          "ORDER BY created_at, id").fetchall()
+                event_times = {row[0]: row[4] for row in events}
+                for card, status in tasks:
+                    history = [(eid, kind, json.loads(payload or "{}"))
+                               for eid, task, kind, payload, at in events if task == card]
+                    holds = [(eid, payload.get("reason", "") or "") for eid, kind, payload in history
+                             if kind in ("blocked", "block_loop_detected", "gave_up")]
+                    if not holds:
+                        continue
+                    eid, reason = holds[-1]
+                    key = board + "/" + card
+                    if key not in records and (status != "blocked" or not reason.startswith(PREFIX)):
+                        continue
+                    record = records.get(key, {"count": 0, "last": 0, "since": 0})
+                    # Running/review between refusals is still the same outage. A verdict,
+                    # another hold, or a bounce ends the sequence, even between host ticks.
+                    if any(event > record["since"] and
+                           (kind in ("completed", "changes_requested") or
+                            (kind in ("blocked", "block_loop_detected", "gave_up") and
+                             not (payload.get("reason", "") or "").startswith(PREFIX)))
+                           for event, kind, payload in history):
+                        record = {"count": 0, "last": record["last"], "since": eid}
+                        records[key] = record
+                    if status != "blocked" or not reason.startswith(PREFIX):
+                        continue
+                    if record["count"] >= 3:
+                        print(f"operator {board}/{card}: no judge engine available after 3 resumes; needs the operator")
+                        continue
+                    resets = [int(t) for t in re.findall(r"\[codex-reset-at=(\d+)\]", reason)]
+                    codex_ok = (bool(resets) and now >= max(resets) + 60 and
+                                shutil.which(os.environ.get("FORGE_CODEX_BIN", "codex")) is not None)
+                    login_required = bool(re.search(r"codex: (CLI missing|not logged in)", reason))
+                    if re.search(r"codex: (401|403) auth refused", reason):
+                        # A stale local login cannot disprove a provider refusal. Require
+                        # renewed credentials before trusting the local status command.
+                        auth = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))) / "auth.json"
+                        login_required = auth.is_file() and auth.stat().st_mtime > event_times[eid]
+                    if login_required:
+                        if codex_login is None:
+                            binary = shutil.which(os.environ.get("FORGE_CODEX_BIN", "codex"))
+                            codex_login = False
+                            if binary:
+                                try:
+                                    codex_login = subprocess.run([binary, "login", "status"],
+                                                                capture_output=True, timeout=10).returncode == 0
+                                except (OSError, subprocess.TimeoutExpired):
+                                    pass
+                        codex_ok = codex_ok or codex_login
+                    # An OK cached before this refusal is not evidence of recovery.
+                    claude_returned = claude_ok and "claude:" in reason and claude_at >= event_times[eid]
+                    if not (claude_returned or codex_ok):
+                        continue
+                    if record["last"] and now - record["last"] < 1800:
+                        continue
+                    # Reserve durably BEFORE the CLI: a crash or ambiguous CLI failure
+                    # must not send another unblock on the next ten-minute tick.
+                    record = {"count": record["count"] + 1, "last": now, "since": eid}
+                    records[key] = record
+                    save(path, records)
+                    result = subprocess.run(["hermes", "kanban", "--board", board, "unblock", card],
+                                            capture_output=True, text=True, timeout=30)
+                    if result.returncode:
+                        print(f"warn {board}/{card}: judge unblock failed; attempt recorded")
+                    else:
+                        print(f"ok {board}/{card}: judge returned; resumed once ({record['count']}/3)")
+        save(path, records)
+    finally:
+        lock.close()  # flock releases on exit/crash; no stale lock can strand recovery.
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--boards", type=Path, required=True)
+    parser.add_argument("--state", type=Path, required=True)
+    parser.add_argument("--now", type=int, required=True)
+    parser.add_argument("--claude-ok", action="store_true")
+    parser.add_argument("--claude-at", type=int, default=0)
+    args = parser.parse_args()
+    try:
+        recover(args.boards, args.state, args.now, args.claude_ok, args.claude_at)
+    except (OSError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as error:
+        print(f"warn judge recovery could not run: {type(error).__name__}")
